@@ -108,6 +108,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         set { UserDefaults.standard.set(newValue, forKey: Self.pivotEnabledKey) }
     }
 
+    /// 번들의 아이콘 파일을 앱 아이콘으로 등록한다. 앱이 아이콘을 처음 읽기 전에 불러야 한다.
+    ///
+    /// macOS는 앱 아이콘을 그릴 때마다 아이콘 서비스에 그림을 요청한다. 서비스가 그림을 아직 만들지 못했으면
+    /// 기본 아이콘이 대신 그려진다. 업데이트 창과 정보 창이 이 아이콘을 쓴다.
+    /// 파일에서 읽은 그림을 앱 아이콘 이름으로 등록해 두면 두 창이 그 그림을 쓴다.
+    /// 한 번 읽은 뒤에는 시스템의 그림이 그 이름을 차지해서 등록할 수 없다.
+    static func registerBundleIcon() {
+        guard let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") as? String,
+            let url = Bundle.main.url(forResource: name, withExtension: "icns"),
+            let icon = NSImage(contentsOf: url),
+            icon.setName(NSImage.applicationIconName)
+        else {
+            return
+        }
+        // NSApplication이 이 그림을 강한 참조로 잡는다. 등록한 그림이 앱이 끝날 때까지 남는다.
+        NSApplication.shared.applicationIconImage = icon
+    }
+
     /// 앱이 시작되면 메뉴바 항목을 만들고, 저장된 상태에 따라 세로 모드를 켜거나 메뉴바에서 기다린다.
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)

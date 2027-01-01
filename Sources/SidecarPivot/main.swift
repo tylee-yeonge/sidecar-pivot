@@ -4,6 +4,8 @@ import AppKit
 // 최상위 코드는 메인 스레드에서 실행된다. 컴파일러에 이 사실을 알려 메인 액터 타입을 쓴다.
 MainActor.assumeIsolated {
     let app = NSApplication.shared
+    // 업데이트 창과 정보 창이 앱 아이콘을 읽기 전에 번들의 아이콘 파일을 등록한다.
+    AppDelegate.registerBundleIcon()
     // NSApplication은 delegate를 약한 참조로 잡는다. run()이 끝나지 않으므로 이 상수가 수명을 유지한다.
     let delegate = AppDelegate()
     app.delegate = delegate
