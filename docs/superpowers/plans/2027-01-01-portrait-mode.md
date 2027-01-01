@@ -865,7 +865,7 @@ git commit -m "docs: update the plan for the settings menu and about panel"
 git commit -m "chore: release 1.2.0"
 ```
 
-- [ ] **Step 4: 태그를 푸시하고 릴리스를 확인한다**
+- [x] **Step 4: 태그를 푸시하고 릴리스를 확인한다**
 
 ```bash
 git push origin main
@@ -874,6 +874,8 @@ git push origin v1.2.0
 ```
 
 기대 결과: 워크플로가 성공한다. GitHub 릴리스 `Sidecar Pivot v1.2.0`에 `SidecarPivot-macOS-arm64.dmg`가 붙는다.
+
+진행 상황 (2027-01-01): 기대 결과와 같다. 릴리스 본문은 What's New, Download, Install 구역으로 나온다. 최신 릴리스 주소는 v1.2.0을 가리킨다. 첨부된 DMG를 내려받아 여는 것은 확인하지 못했다.
 
 ### 착수 전 항목 (Draft)
 
