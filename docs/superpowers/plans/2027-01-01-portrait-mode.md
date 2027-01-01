@@ -1258,7 +1258,7 @@ git commit -m "docs: update the plan for the 1.4.0 release"
 git commit -m "chore: release 1.4.0"
 ```
 
-- [ ] **Step 5: 태그를 푸시하고 릴리스를 확인한다**
+- [x] **Step 5: 태그를 푸시하고 릴리스를 확인한다**
 
 ```bash
 git push origin main
@@ -1267,6 +1267,8 @@ git push origin v1.4.0
 ```
 
 기대 결과: 워크플로가 성공한다. GitHub 릴리스 `Sidecar Pivot v1.4.0`에 `SidecarPivot-macOS-arm64.dmg`와 `appcast.xml`이 붙는다. 피드는 1.4.0의 DMG 주소를 담는다.
+
+진행 상황 (2027-01-01): 기대 결과와 같다. 워크플로의 모든 단계가 성공했다. 피드는 빌드 번호 44와 v1.4.0의 DMG 주소를 담는다. 릴리스의 DMG는 피드의 EdDSA 서명과 `Info.plist`의 공개 키로 검증된다. DMG 안의 앱은 서명 확인을 통과하고, 지정 요구 사항이 로컬 빌드와 같다. 빌드 번호 34인 검증용 실행 파일은 실제 피드에서 `새 버전 1.4.0 있음`을 보였다. 실제 피드로 새 버전을 설치하는 것은 확인하지 못했다.
 
 ### 착수 전 항목 (Draft)
 
