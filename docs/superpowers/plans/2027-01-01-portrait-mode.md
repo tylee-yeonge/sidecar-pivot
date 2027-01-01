@@ -55,7 +55,7 @@ flowchart LR
 | 15 | 이전 상태 복원 | 사용자가 스위치나 메뉴로 켜고 끈 결과만 저장한다. 실행할 때 마지막 상태가 켜짐이면 세로 모드를 켠다. 제어 창의 체크박스로 끌 수 있고 기본값은 켜짐이다 | Sidecar 연결이 끊겨 저절로 꺼진 경우까지 저장하면 다음 실행에서 꺼진 채로 시작한다. 실행하자마자 화면 배치가 바뀌는 동작이라 끌 수단을 둔다 |
 | 16 | 커서 좌표 | 보정은 정수 좌표로만 커서를 옮긴다. 버린 소수 부분은 다음 이동에 더한다 | macOS는 프로그램이 옮긴 커서를 정수 좌표에 놓는다. (2220.3, 598.7)로 옮기면 (2220, 598)에 놓인다. 소수점 좌표로 옮기면 그 차이가 사용자의 이동으로 잡혀 커서가 저절로 흘러간다 |
 | 17 | 커서 속도 자동 맞춤 | 이동 배율을 (아이패드의 포인트 밀도) / (메인 화면의 포인트 밀도)로 계산한다. 아이패드의 밀도는 264ppi 패널과 2배 배율에서 나온 상수 5.197포인트/mm를 쓴다. 메인 화면이 미러링 묶음이면 가장 촘촘한 화면을 기준으로 삼는다 | Sidecar 화면이 보고하는 물리 크기는 실제 패널보다 약 17% 크다. 미러링 묶음에서는 물리 크기가 가장 작은 화면이 실제로 보는 화면일 가능성이 높다 |
-| 18 | 배포 | 태그 `vX.Y.Z`를 푸시하면 GitHub Actions가 DMG를 만들어 GitHub 릴리스에 올린다. 실행기에서는 ad-hoc 서명한다 | 공개 저장소는 GitHub Actions를 무료로 쓴다. 자체 서명 인증서의 개인 키는 이 저장소 밖에 있다 |
+| 18 | 배포 | GitHub Actions가 DMG를 만들어 GitHub 릴리스에 첨부한다. 태그 푸시, 릴리스 게시, 수동 실행에 반응한다. 대상은 Apple Silicon이다. DMG 파일 이름은 `SidecarPivot-macOS-arm64.dmg`로 고정한다. 실행기는 저장소 비밀값에 든 자체 서명 인증서로 서명한다. 비밀값이 없으면 릴리스를 만들지 않는다 | 공개 저장소는 GitHub Actions를 무료로 쓴다. 파일 이름이 고정이면 최신 버전의 내려받기 주소가 바뀌지 않는다. 같은 인증서로 서명한 릴리스끼리는 화면 기록 권한이 유지된다. ad-hoc 서명은 버전마다 권한을 다시 허용해야 해서 비채택. Apple Developer ID와 공증은 연 99달러가 들어 비채택 |
 | 19 | 커서 이동 뒤의 입력 멈춤 | 보정을 준비할 때 이벤트 소스의 입력 억제 시간을 0으로 맞춘다 | macOS는 프로그램이 커서를 옮기면 그 뒤 0.25초 동안 마우스 입력을 무시한다. 이 멈춤이 남으면 커서가 한 번 움직일 때마다 250밀리초씩 선다. `CGAssociateMouseAndMouseCursorPosition`은 앱이 맨 앞에 나와 있을 때만 이 멈춤을 없앤다 |
 
 ## 0.1 이 계획이 보장하지 않는 것
@@ -70,7 +70,9 @@ flowchart LR
 - DRM 영상은 캡처되지 않을 수 있다. 확인하지 못했다.
 - 커서 속도 보정은 펜 태블릿처럼 절대 좌표를 쓰는 장치에서 확인하지 못했다.
 - 커서 속도 자동 맞춤은 화면이 보고하는 물리 크기를 믿는다. 크기를 잘못 보고하는 화면에서는 배율이 맞지 않는다. iPad mini는 패널 밀도가 달라 배율이 약 19% 작게 나온다.
-- GitHub 릴리스의 DMG는 ad-hoc 서명이고 Apple의 공증을 받지 않았다. 내려받은 앱은 macOS가 처음 실행을 막는다. 버전을 올릴 때마다 화면 기록 권한을 다시 허용해야 한다.
+- GitHub 릴리스의 DMG는 Apple의 공증을 받지 않았다. 내려받은 앱은 새 버전마다 macOS가 처음 실행을 막는다.
+- 서명 인증서의 개인 키가 유출되면 무효로 만들 수단이 없다. 그 키로 서명한 프로그램은 사용자의 Mac에서 화면 기록 권한을 이어받는다.
+- 다른 사람의 Mac에서 새 버전으로 바꿨을 때 권한이 유지되는지는 확인하지 못했다.
 - 릴리스 워크플로는 실제 태그 푸시로 실행해 보지 않았다.
 
 ## Global Constraints
@@ -80,7 +82,6 @@ flowchart LR
 - 앱은 Sidecar 연결과 해제를 하지 않는다. 사용자가 연결한다.
 - 미러링 설정을 바꾸지 않는다. 활성 디스플레이 목록만 다룬다.
 - 커밋과 푸시는 사용자가 요청할 때만 한다.
-- README를 만들지 않는다.
 - 문서에 개인 환경의 장치 이름을 적지 않는다.
 
 ---
@@ -634,28 +635,41 @@ git commit -m "feat: match cursor speed to the main display automatically"
 - Create: `.github/workflows/release.yml`
 - Modify: `CHANGELOG.md`
 
-**Interfaces:** 태그 이름은 `v<버전>`이다. DMG 파일 이름은 `SidecarPivot-<버전>.dmg`다.
+**Interfaces:**
+- 태그 이름은 `v<버전>`이다.
+- DMG 파일 이름은 `SidecarPivot-macOS-arm64.dmg`다. 버전이 바뀌어도 이름은 같다.
+- 릴리스 제목은 `Sidecar Pivot v<버전>`이다.
+- 릴리스 본문의 구역은 `What's New in v<버전>`, `Download`, `Install`이다.
 
 - [x] **Step 1: DMG 스크립트를 쓴다**
 
-스크립트는 앱을 빌드하고, 앱과 Applications 폴더 바로가기를 임시 폴더에 모아 압축된 읽기 전용 이미지를 만든다. 버전은 번들의 `Info.plist`에서 읽는다.
+스크립트는 앱을 빌드하고, 실행 파일이 arm64인지 확인한다. 그다음 앱과 Applications 폴더 바로가기를 임시 폴더에 모아 압축된 읽기 전용 이미지를 만든다. 마지막에 `hdiutil verify`로 이미지를 검사한다. 볼륨 이름은 `Sidecar Pivot`이다.
 
 - [x] **Step 2: 릴리스 노트 스크립트를 쓴다**
 
-스크립트는 `CHANGELOG.md`에서 주어진 버전의 항목을 뽑고 설치 방법을 덧붙인다. 항목이 없으면 실패한다.
+스크립트는 `CHANGELOG.md`에서 주어진 버전의 항목을 뽑아 `What's New` 구역으로 쓴다. 그 뒤에 DMG 파일 이름을 적은 `Download` 구역과 설치 순서를 적은 `Install` 구역을 붙인다. 항목이 없으면 실패한다.
 
 - [x] **Step 3: 워크플로를 쓴다**
 
-워크플로는 `v*` 태그 푸시에 실행된다. 순서는 체크아웃, 태그와 `Info.plist` 버전 비교, 테스트, DMG 생성, 릴리스 노트 추출, `gh release create`다. 태그와 버전이 다르면 멈춘다.
+| 실행 조건 | 동작 |
+|---|---|
+| `v*` 태그 푸시 | 릴리스가 없으면 `CHANGELOG.md`의 항목으로 릴리스를 만들고 DMG를 첨부한다 |
+| GitHub에서 릴리스 게시 | 그 릴리스에 DMG를 첨부한다 |
+| 수동 실행, 태그 입력 | 그 태그의 릴리스에 DMG를 첨부한다. 원격에 없는 태그는 만들지 않는다 |
+| 수동 실행, 태그 비움 | 빌드만 하고 결과물을 실행 기록에 남긴다 |
+
+단계의 순서는 체크아웃, 도구 버전 출력, 태그와 `Info.plist` 버전 비교, 테스트, 서명 인증서 가져오기, DMG 생성, 서명 확인, 결과물 업로드, 릴리스 첨부다. 태그와 버전이 다르면 멈춘다. 같은 태그의 실행은 차례로 돈다. 실행기는 Apple Silicon이다.
+
+서명 인증서는 비밀값 `SIGNING_CERTIFICATE_P12_BASE64`와 `SIGNING_CERTIFICATE_PASSWORD`에서 온다. 워크플로는 인증서를 임시 키체인에 넣고 키체인 검색 목록의 맨 앞에 둔다. 태그가 있는 실행에서 비밀값이 없거나 앱이 인증서로 서명되지 않았으면 멈춘다.
 
 - [x] **Step 4: 검증 — DMG를 만들어 내용을 확인한다**
 
 ```bash
 scripts/make-dmg.sh
-hdiutil verify build/SidecarPivot-*.dmg
+scripts/release-notes.sh 1.0.0
 ```
 
-진행 상황 (2027-01-01): 체크섬이 유효하다. 이미지 안에 앱과 Applications 폴더 바로가기가 있다. 이미지 안의 앱은 서명이 유효하고 `build/`의 앱과 실행 파일이 같다. 릴리스 노트 스크립트는 1.0.0 항목을 뽑고, 없는 버전에서는 실패한다.
+진행 상황 (2027-01-01): 실행 파일은 arm64다. 이미지의 체크섬이 유효하다. 이미지 안에 앱과 Applications 폴더 바로가기가 있고, 앱의 서명이 유효하다. 릴리스 노트 스크립트는 1.0.0 항목을 세 구역으로 출력하고, 없는 버전에서는 실패한다. 인증서 가져오기 절차는 임시 키체인으로 흉내 냈다. 내보낸 인증서 파일만으로 허락 창 없이 서명되고, 서명의 인증서가 로컬 빌드와 같다. 워크플로 파일은 YAML 문법과 단계별 셸 문법만 확인했다.
 
 - [ ] **Step 5: 검증 — 태그를 푸시해 릴리스가 생기는지 확인한다**
 
@@ -663,7 +677,51 @@ hdiutil verify build/SidecarPivot-*.dmg
 
 ```bash
 git commit -m "ci: build a disk image and publish a GitHub release on tag push"
+git commit -m "ci: attach the disk image to published releases"
+git commit -m "ci: sign release builds with the project certificate"
 ```
+
+### Task 2-6: README와 1.1.0 릴리스
+
+**Files:**
+- Create: `README.md`
+- Modify: `CHANGELOG.md`
+- Modify: `Resources/Info.plist` (`CFBundleShortVersionString`을 1.1.0으로)
+
+- [x] **Step 1: `README.md`를 쓴다**
+
+칸의 순서는 한 줄 요약, 쉬운 설명, 필요한 것, 설치, 사용법, 동작 방식, 알아 둘 점, 소스에서 빌드, 릴리스, 문서다.
+
+- [x] **Step 2: `CHANGELOG.md`의 Unreleased 항목을 1.1.0으로 옮기고 버전을 올린다**
+
+- [x] **Step 3: 검증 — 테스트와 빌드를 실행한다**
+
+```bash
+swift test
+scripts/make-dmg.sh
+scripts/release-notes.sh 1.1.0
+```
+
+- [x] **Step 4: Commit**
+
+```bash
+git commit -m "docs: add a readme"
+git commit -m "docs: update the plan for the release pipeline"
+git commit -m "chore: release 1.1.0"
+```
+
+- [ ] **Step 5: 저장소에 비밀값 두 개를 등록한다**
+
+GitHub 저장소의 Settings, Secrets and variables, Actions에서 `SIGNING_CERTIFICATE_P12_BASE64`와 `SIGNING_CERTIFICATE_PASSWORD`를 등록한다. 사용자가 한다.
+
+- [ ] **Step 6: 태그를 푸시하고 릴리스를 확인한다**
+
+```bash
+git tag -a v1.1.0 -m "v1.1.0"
+git push origin v1.1.0
+```
+
+기대 결과: 워크플로가 성공한다. GitHub 릴리스 `Sidecar Pivot v1.1.0`에 `SidecarPivot-macOS-arm64.dmg`가 붙는다. Task 2-5 Step 5도 이때 함께 확인한다.
 
 ### 착수 전 항목 (Draft)
 
