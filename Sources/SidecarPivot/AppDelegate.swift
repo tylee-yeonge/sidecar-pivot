@@ -32,6 +32,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     /// 메뉴의 "설정…"을 누르거나 앱을 다시 실행하면 보이는 설정 창
     private let settingsPanel = SettingsPanel()
+    /// 새 버전을 확인하고 설치하는 객체
+    private let updater = AppUpdater()
     /// 켜거나 끄는 작업이 진행 중인지 여부. 진행 중에는 토글을 막는다.
     private var isBusy = false
 
@@ -95,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settingsItem = NSMenuItem(title: "설정…", action: #selector(showSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
+        menu.addItem(updater.menuItem)
         let aboutItem = NSMenuItem(title: "Sidecar Pivot 정보", action: #selector(showAbout), keyEquivalent: "")
         aboutItem.target = self
         menu.addItem(aboutItem)
@@ -123,6 +126,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         settingsPanel.onChangeRestoreOnLaunch = { [weak self] isOn in
             self?.restoreOnLaunch = isOn
+        }
+        settingsPanel.onChangeAutomaticUpdateChecks = { [weak self] isOn in
+            self?.updater.automaticallyChecksForUpdates = isOn
+            // 자동 확인을 끄면 직접 확인하는 버튼이 보여야 한다.
+            self?.refreshControls()
+        }
+        settingsPanel.onCheckLatestVersion = { [weak self] in
+            self?.updater.checkLatestVersion()
+        }
+        settingsPanel.onStartUpdate = { [weak self] in
+            self?.updater.startUpdate()
+        }
+        // 확인 결과가 나오면 설정 창의 글자와 버튼을 맞춘다.
+        updater.onStatusChanged = { [weak self] in
+            self?.refreshControls()
         }
 
         // Sidecar 연결이 끊기는 등 세션이 스스로 꺼지면 표시를 맞춘다.
@@ -255,7 +273,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             direction: direction,
             cursorGain: effectiveCursorGain,
             isCursorGainAutomatic: isCursorGainAutomatic,
-            restoreOnLaunch: restoreOnLaunch
+            restoreOnLaunch: restoreOnLaunch,
+            automaticallyChecksForUpdates: updater.automaticallyChecksForUpdates,
+            updateStatusMessage: updater.statusMessage,
+            canStartUpdate: updater.canStartUpdate
         )
     }
 

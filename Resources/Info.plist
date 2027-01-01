@@ -24,6 +24,12 @@
     <string>14.0</string>
     <key>LSUIElement</key>
     <true/>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUFeedURL</key>
+    <string>https://github.com/tylee-yeonge/sidecar-pivot/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>zEfi5XiWFCREWzd48bOMw144Kv8qDL7QwSNvDAB1zMs=</string>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2027 tylee-yeonge. MIT License.</string>
     <key>NSHighResolutionCapable</key>

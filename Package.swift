@@ -5,6 +5,10 @@ import PackageDescription
 let package = Package(
     name: "sidecar-pivot",
     platforms: [.macOS(.v14)],
+    dependencies: [
+        // 자동 업데이트 프레임워크. 미리 빌드된 바이너리로 받는다.
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.2"),
+    ],
     targets: [
         // 비공개 클래스 CGVirtualDisplay 계열의 선언만 담는 Objective-C 타깃.
         .target(name: "CGVirtualDisplayPrivate"),
@@ -13,7 +17,15 @@ let package = Package(
         // 메뉴바 앱 실행 파일.
         .executableTarget(
             name: "SidecarPivot",
-            dependencies: ["CGVirtualDisplayPrivate", "PivotCore"]
+            dependencies: [
+                "CGVirtualDisplayPrivate",
+                "PivotCore",
+                .product(name: "Sparkle", package: "Sparkle"),
+            ],
+            linkerSettings: [
+                // 실행 파일이 앱 번들의 Contents/Frameworks에서 Sparkle 프레임워크를 찾게 한다.
+                .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"]),
+            ]
         ),
         .testTarget(name: "PivotCoreTests", dependencies: ["PivotCore"]),
     ]
