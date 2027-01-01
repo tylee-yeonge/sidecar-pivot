@@ -7,7 +7,7 @@
 
 > 체크박스(`- [ ]`)로 진행을 추적한다. 각 Task는 검증 Step과 커밋 Step으로 끝난다.
 
-**Goal:** 아이패드를 세로로 세워도 맥 화면이 똑바로 보이게 한다. 가로로만 인쇄하는 프린터에 세로 문서를 옆으로 눕혀 인쇄하고, 나온 종이를 돌려서 읽는 것과 같다. Phase 1이 끝나면 메뉴바와 제어 창에서 세로 모드를 켜고 끌 수 있다.
+**Goal:** 아이패드를 세로로 세워도 맥 화면이 똑바로 보이게 한다. 가로로만 인쇄하는 프린터에 세로 문서를 옆으로 눕혀 인쇄하고, 나온 종이를 돌려서 읽는 것과 같다. Phase 1이 끝나면 설정 창에서 세로 모드를 켜고 끌 수 있다.
 
 | 비유 | 실제 용어 |
 |---|---|
@@ -49,14 +49,17 @@ flowchart LR
 | 9 | Sidecar 판별 | 제조사 번호 `0x6161706C`과 모델 번호 `0x69506164`로 찾는다 | 화면 이름은 시스템 언어에 따라 바뀐다 |
 | 10 | 빌드와 서명 | SwiftPM으로 빌드하고 스크립트로 `.app`을 조립한다. 자체 서명 인증서가 있으면 그 인증서로 서명한다. 없으면 ad-hoc 서명한다 | Xcode 없이 빌드된다. 자체 서명 인증서는 Apple 개발자 계정이 필요 없다. 이 인증서로 서명하면 요구 조건이 번들 식별자와 인증서로 정해져 빌드마다 같다. ad-hoc 서명의 요구 조건은 코드 해시라서 빌드마다 바뀐다 |
 | 11 | 코드 스타일 | Swift 관례(lowerCamelCase, 같은 줄 중괄호)를 쓴다. 주석은 한국어로 쓴다 | AppKit 프로토콜 메서드가 camelCase라 다른 규칙과 섞이면 이름이 두 가지가 된다 |
-| 12 | 조작 경로 | 메뉴바 메뉴에 더해 제어 창을 둔다. 제어 창은 앱을 실행하거나 다시 실행하면 커서가 있는 화면에 뜬다 | 메뉴바가 좁은 화면에서는 macOS가 메뉴바 아이콘을 화면 밖 좌표에 둔다. 세로 화면의 메뉴바는 폭이 1011포인트다 |
+| 12 | 조작 경로 | 메뉴바 아이콘의 메뉴는 창을 여는 항목과 종료만 담는다. "설정…"은 설정 창을 열고 "Sidecar Pivot 정보"는 정보 창을 연다. 세로 모드, 회전 방향, 커서 속도는 설정 창에서만 바꾼다. 앱은 실행할 때 창을 띄우지 않는다. 실행 중인 앱을 다시 실행하면 설정 창이 커서가 있는 화면에 뜬다 | 같은 조작을 메뉴와 설정 창 두 곳에 두지 않는다. 메뉴바 앱은 실행할 때 창을 띄우지 않는 것이 관례다. 메뉴바가 좁은 화면에서는 macOS가 메뉴바 아이콘을 화면 밖 좌표에 둔다. 세로 화면의 메뉴바는 폭이 1011포인트다. 다시 실행하는 경로는 그런 화면에서 설정 창을 여는 수단이다 |
 | 13 | 회전 방향 | 시계 방향 90도와 반시계 방향 90도 중에서 고른다. 기본값은 시계 방향이다 | 아이패드를 세우는 방향은 거치 방식에 따라 다르다 |
 | 14 | 커서 속도 보정 | 커서 위치를 1/120초마다 읽는다. 세로 화면 안에서 움직였으면 그 거리의 (배율 - 1)배만큼 커서를 더 보낸다 | macOS는 모든 화면에서 커서를 같은 포인트 수만큼 움직인다. 아이패드는 같은 길이 안에 포인트가 더 촘촘해서 커서가 느리게 보인다. 위치를 읽고 쓰는 방식은 권한이 필요 없다 |
-| 15 | 이전 상태 복원 | 사용자가 스위치나 메뉴로 켜고 끈 결과만 저장한다. 실행할 때 마지막 상태가 켜짐이면 세로 모드를 켠다. 제어 창의 체크박스로 끌 수 있고 기본값은 켜짐이다 | Sidecar 연결이 끊겨 저절로 꺼진 경우까지 저장하면 다음 실행에서 꺼진 채로 시작한다. 실행하자마자 화면 배치가 바뀌는 동작이라 끌 수단을 둔다 |
+| 15 | 이전 상태 복원 | 사용자가 설정 창의 스위치로 켜고 끈 결과만 저장한다. 실행할 때 마지막 상태가 켜짐이면 세로 모드를 켠다. 설정 창의 체크박스로 끌 수 있고 기본값은 켜짐이다 | Sidecar 연결이 끊겨 저절로 꺼진 경우까지 저장하면 다음 실행에서 꺼진 채로 시작한다. 실행하자마자 화면 배치가 바뀌는 동작이라 끌 수단을 둔다 |
 | 16 | 커서 좌표 | 보정은 정수 좌표로만 커서를 옮긴다. 버린 소수 부분은 다음 이동에 더한다 | macOS는 프로그램이 옮긴 커서를 정수 좌표에 놓는다. (2220.3, 598.7)로 옮기면 (2220, 598)에 놓인다. 소수점 좌표로 옮기면 그 차이가 사용자의 이동으로 잡혀 커서가 저절로 흘러간다 |
 | 17 | 커서 속도 자동 맞춤 | 이동 배율을 (아이패드의 포인트 밀도) / (메인 화면의 포인트 밀도)로 계산한다. 아이패드의 밀도는 264ppi 패널과 2배 배율에서 나온 상수 5.197포인트/mm를 쓴다. 메인 화면이 미러링 묶음이면 가장 촘촘한 화면을 기준으로 삼는다 | Sidecar 화면이 보고하는 물리 크기는 실제 패널보다 약 17% 크다. 미러링 묶음에서는 물리 크기가 가장 작은 화면이 실제로 보는 화면일 가능성이 높다 |
 | 18 | 배포 | GitHub Actions가 DMG를 만들어 GitHub 릴리스에 첨부한다. 태그 푸시, 릴리스 게시, 수동 실행에 반응한다. 대상은 Apple Silicon이다. DMG 파일 이름은 `SidecarPivot-macOS-arm64.dmg`로 고정한다. 실행기는 저장소 비밀값에 든 자체 서명 인증서로 서명한다. 비밀값이 없으면 릴리스를 만들지 않는다 | 공개 저장소는 GitHub Actions를 무료로 쓴다. 파일 이름이 고정이면 최신 버전의 내려받기 주소가 바뀌지 않는다. 같은 인증서로 서명한 릴리스끼리는 화면 기록 권한이 유지된다. ad-hoc 서명은 버전마다 권한을 다시 허용해야 해서 비채택. Apple Developer ID와 공증은 연 99달러가 들어 비채택 |
 | 19 | 커서 이동 뒤의 입력 멈춤 | 보정을 준비할 때 이벤트 소스의 입력 억제 시간을 0으로 맞춘다 | macOS는 프로그램이 커서를 옮기면 그 뒤 0.25초 동안 마우스 입력을 무시한다. 이 멈춤이 남으면 커서가 한 번 움직일 때마다 250밀리초씩 선다. `CGAssociateMouseAndMouseCursorPosition`은 앱이 맨 앞에 나와 있을 때만 이 멈춤을 없앤다 |
+| 20 | 앱 아이콘 | 원본 그림은 스크립트로 그리고 1024픽셀 PNG 하나를 저장소에 둔다. 크기별 그림과 icns 파일은 빌드할 때 만든다 | 그림을 고칠 때 스크립트만 고치면 된다. 저장소에 크기별 파일 10개를 두지 않는다 |
+| 21 | 정보 창 | macOS의 표준 정보 창을 쓴다. 버전과 빌드 번호는 번들의 `Info.plist`에서 읽는다. 개발자 이름, 이메일, 저장소 주소는 `AboutPanel`의 상수다 | 표준 정보 창은 아이콘, 이름, 버전, 저작권을 스스로 배치한다. 창을 따로 만들지 않는다 |
+| 22 | 빌드 번호 | 빌드 스크립트가 커밋 수(`git rev-list --count HEAD`)를 번들의 `CFBundleVersion`에 넣는다. 저장소의 `Info.plist`에는 자리값 1을 둔다. 릴리스 워크플로는 전체 커밋 기록을 받는다 | 커밋 수는 커밋할 때마다 늘어서 빌드를 구분한다. 손으로 올리는 값은 빠뜨리기 쉽다. 워크플로의 기본 체크아웃은 커밋 하나만 받아서 커밋 수가 1이 된다 |
 
 ## 0.1 이 계획이 보장하지 않는 것
 
@@ -258,7 +261,7 @@ git commit -m "feat: keep cursor out of the parked sidecar display"
 
 ---
 
-### Task 1-6: 메뉴바 토글과 앱 번들
+### Task 1-6: 메뉴바 항목과 앱 번들
 
 **Files:**
 - Create: `Sources/SidecarPivot/main.swift`
@@ -268,9 +271,9 @@ git commit -m "feat: keep cursor out of the parked sidecar display"
 
 **Interfaces:** 실행 인자 `--enable`(실행 직후 세로 모드를 켠다), `--no-capture`(캡처와 권한 확인을 건너뛴다. 진단용이다).
 
-- [x] **Step 1: 메뉴를 쓴다**
+- [x] **Step 1: 메뉴바 항목을 쓴다**
 
-메뉴 항목은 "세로 모드"(체크 표시)와 "종료"다.
+앱은 메뉴바에 아이콘을 둔다. 아이콘의 메뉴는 "종료"를 담는다. 창을 여는 항목은 Task 2-8이 넣는다.
 
 - [x] **Step 2: `Info.plist`와 빌드 스크립트를 쓴다**
 
@@ -312,7 +315,7 @@ git commit -m "feat: add menu bar toggle and app bundle script"
 
 - [x] **Step 2: 회전 방향을 구현한다**
 
-시계 방향은 화면을 시계 방향으로 90도 돌려 그린다. 이때 아이패드는 반시계 방향으로 돌려 세운다. 메뉴에 "회전 방향" 하위 메뉴를 둔다. 실행 중에 방향을 바꾸면 출력 창에 곧바로 반영한다.
+시계 방향은 화면을 시계 방향으로 90도 돌려 그린다. 이때 아이패드는 반시계 방향으로 돌려 세운다. 실행 중에 방향을 바꾸면 출력 창에 곧바로 반영한다.
 
 - [ ] **Step 3: 검증 — 테스트를 통과시킨다**
 
@@ -326,29 +329,31 @@ git commit -m "feat: add rotation direction setting"
 
 ---
 
-### Task 1-8: 제어 창
+### Task 1-8: 설정 창
 
 **Files:**
-- Create: `Sources/SidecarPivot/ControlPanel.swift`
+- Create: `Sources/SidecarPivot/SettingsPanel.swift`
 - Modify: `Sources/SidecarPivot/AppDelegate.swift`
 
-**Interfaces:** `ControlPanel.show()`, `update(isRunning:isBusy:direction:cursorGain:)`, `onTogglePivot`, `onSelectDirection`, `onChangeCursorGain`
+**Interfaces:** `SettingsPanel.show()`, `update(isRunning:isBusy:direction:cursorGain:)`, `onTogglePivot`, `onSelectDirection`, `onChangeCursorGain`
 
-- [x] **Step 1: `ControlPanel.swift`를 쓴다**
+- [x] **Step 1: `SettingsPanel.swift`를 쓴다**
 
-창은 세로 모드 스위치, 회전 방향 선택, 커서 속도 슬라이더, 종료 버튼을 담는다. 창 제목에 버전을 붙인다. 창은 커서가 있는 화면의 가운데에 뜬다. 창을 닫아도 앱은 끝나지 않는다.
+창은 세로 모드 스위치, 회전 방향 선택, 커서 속도 슬라이더, 종료 버튼을 담는다. 창 제목은 `Sidecar Pivot 설정`이다. 창은 커서가 있는 화면의 가운데에 뜬다. 창을 닫아도 앱은 끝나지 않는다.
 
-- [x] **Step 2: 실행과 재실행에 창을 연결한다**
+- [x] **Step 2: 재실행에 창을 연결한다**
 
-앱은 `--enable` 없이 실행되면 창을 띄운다. 실행 중인 앱을 다시 실행하면(`applicationShouldHandleReopen`) 창을 다시 띄운다.
+실행 중인 앱을 다시 실행하면(`applicationShouldHandleReopen`) 창을 띄운다. 메뉴에서 창을 여는 경로는 Task 2-8이 만든다.
 
 - [ ] **Step 3: 검증 — 창이 뜨는지 확인한다**
+
+실행 중인 앱을 다시 실행한다.
 
 ```bash
 open build/SidecarPivot.app
 ```
 
-진행 상황 (2027-01-01): 실행하면 창 목록에 제어 창이 나온다. 다시 실행하면 로그에 `control panel shown on reopen`이 남는다. 창의 컨트롤로 세로 모드를 켜고 끄는 동작은 확인하지 못했다. 잔여 확인은 V7이다.
+진행 상황 (2027-01-01): 다시 실행하면 창 목록에 설정 창이 나오고 로그에 `settings shown on reopen`이 남는다. 창의 컨트롤로 세로 모드를 켜고 끄는 동작은 확인하지 못했다. 잔여 확인은 V7이다.
 
 - [x] **Step 4: Commit**
 
@@ -366,7 +371,7 @@ git commit -m "feat: show control window on launch instead of cursor menu"
 - Create: `Sources/SidecarPivot/CursorBooster.swift`
 - Modify: `Sources/SidecarPivot/PivotSession.swift`
 - Modify: `Sources/SidecarPivot/AppDelegate.swift`
-- Modify: `Sources/SidecarPivot/ControlPanel.swift`
+- Modify: `Sources/SidecarPivot/SettingsPanel.swift`
 
 **Interfaces:**
 - `PivotGeometry.boostedPoint(previous:current:gain:virtual:others:) -> CGPoint?`
@@ -441,7 +446,7 @@ git tag -a v1.0.0 -m "v1.0.0"
 - [x] V4: 화면 기록 권한을 허용한 뒤 아이패드에 회전된 화면이 보인다.
 - [ ] V5: 커서가 Sidecar 화면으로 넘어가지 않는다. 사용자가 확인한다.
 - [ ] V6: 지연이 쓸 만한 수준이다. 사용자가 판단한다.
-- [ ] V7: 제어 창의 스위치로 세로 모드를 켜고 끌 수 있다. 사용자가 확인한다.
+- [ ] V7: 설정 창의 스위치로 세로 모드를 켜고 끌 수 있다. 사용자가 확인한다.
 - [ ] V8: 회전 방향을 바꾸면 화면이 반대로 돈다. 사용자가 확인한다.
 - [x] V9: 커서 속도 배율을 올리면 세로 화면 위의 커서가 자연스럽게 빨라진다. 사용자가 확인한다.
 
@@ -504,11 +509,11 @@ git commit -m "build: sign with a self-signed certificate when available"
 - Create: `Sources/PivotCore/LaunchPolicy.swift`
 - Create: `Tests/PivotCoreTests/LaunchPolicyTests.swift`
 - Modify: `Sources/SidecarPivot/AppDelegate.swift`
-- Modify: `Sources/SidecarPivot/ControlPanel.swift`
+- Modify: `Sources/SidecarPivot/SettingsPanel.swift`
 - Modify: `CHANGELOG.md`
 
 **Interfaces:**
-- `LaunchPolicy.action(enableRequested:restoreOnLaunch:wasEnabled:) -> LaunchAction` (`startRequested`, `startRestored`, `showControlPanel`)
+- `LaunchPolicy.action(enableRequested:restoreOnLaunch:wasEnabled:) -> LaunchAction` (`startRequested`, `startRestored`, `stayIdle`)
 - `UserDefaults` 키 `pivotEnabled`는 사용자가 마지막으로 정한 켜짐 여부다. 기본값은 false다.
 - `UserDefaults` 키 `restoreOnLaunch`는 실행할 때 이전 상태로 시작할지 여부다. 기본값은 true다.
 
@@ -518,12 +523,12 @@ git commit -m "build: sign with a self-signed certificate when available"
 |---|---|---|---|
 | 있음 | 꺼짐 | 꺼짐 | `startRequested` |
 | 없음 | 켜짐 | 켜짐 | `startRestored` |
-| 없음 | 켜짐 | 꺼짐 | `showControlPanel` |
-| 없음 | 꺼짐 | 켜짐 | `showControlPanel` |
+| 없음 | 켜짐 | 꺼짐 | `stayIdle` |
+| 없음 | 꺼짐 | 켜짐 | `stayIdle` |
 
 - [x] **Step 2: 판단 규칙과 저장을 구현한다**
 
-앱은 스위치나 메뉴로 세로 모드를 전환한 뒤에만 `pivotEnabled`를 저장한다. Sidecar 연결이 끊겨 꺼진 경우, 실행 인자로 켠 경우, 앱을 종료한 경우에는 저장하지 않는다. 복원 중에 Sidecar가 없으면 오류 창 없이 제어 창을 띄운다. 복원이 다른 이유로 실패하면 오류 창을 띄운 뒤 제어 창을 띄운다. 복원이 실패해도 저장된 상태는 바꾸지 않는다.
+앱은 설정 창의 스위치로 세로 모드를 전환한 뒤에만 `pivotEnabled`를 저장한다. Sidecar 연결이 끊겨 꺼진 경우, 실행 인자로 켠 경우, 앱을 종료한 경우에는 저장하지 않는다. 복원 중에 Sidecar가 없으면 오류 창을 띄우지 않는다. 복원이 다른 이유로 실패하면 오류 창을 띄운다. 복원이 실패해도 저장된 상태는 바꾸지 않는다.
 
 - [x] **Step 3: 검증 — 테스트를 통과시킨다**
 
@@ -533,11 +538,11 @@ git commit -m "build: sign with a self-signed certificate when available"
 
 | 저장된 상태 | 기대 결과 |
 |---|---|
-| 없음 | 제어 창이 뜬다. 세로 모드는 켜지지 않는다 |
-| 마지막 상태 켜짐, 복원 설정 꺼짐 | 제어 창이 뜬다. 세로 모드는 켜지지 않는다 |
-| 마지막 상태 켜짐, 복원 설정 켜짐 | 제어 창 없이 세로 모드가 켜진다. 로그에 `restoring previous state`가 남는다 |
+| 없음 | 창이 뜨지 않는다. 세로 모드는 켜지지 않는다 |
+| 마지막 상태 켜짐, 복원 설정 꺼짐 | 창이 뜨지 않는다. 세로 모드는 켜지지 않는다 |
+| 마지막 상태 켜짐, 복원 설정 켜짐 | 세로 모드가 켜진다. 로그에 `restoring previous state`가 남는다 |
 
-진행 상황 (2027-01-01): 세 경우 모두 기대 결과와 같다. 셋째 경우는 세로 모드를 켠 뒤 앱을 두 번 다시 실행해 확인했다. 두 번 모두 로그에 `restoring previous state`가 남고 2초 안에 캡처가 시작됐다. 제어 창은 뜨지 않았다.
+진행 상황 (2027-01-01): 첫째 경우는 저장된 상태가 없는 앱 사본으로 확인했다. 창이 뜨지 않았다. 둘째 경우는 실행해 보지 않았다. 단위 테스트는 둘째 경우가 첫째 경우와 같은 `stayIdle`임을 확인한다. 셋째 경우는 세로 모드를 켠 뒤 앱을 다시 실행해 확인했다. 로그에 `restoring previous state`가 남고 2초 안에 캡처가 시작됐다.
 
 - [x] **Step 5: Commit**
 
@@ -591,7 +596,7 @@ git commit -m "fix: stop the cursor from drifting and stalling on the portrait d
 - Modify: `Sources/SidecarPivot/DisplayControl.swift`
 - Modify: `Sources/SidecarPivot/VirtualDisplay.swift`
 - Modify: `Sources/SidecarPivot/AppDelegate.swift`
-- Modify: `Sources/SidecarPivot/ControlPanel.swift`
+- Modify: `Sources/SidecarPivot/SettingsPanel.swift`
 
 **Interfaces:**
 - `PivotGeometry.automaticCursorGain(referencePointsPerMillimeter:) -> CGFloat`
@@ -611,9 +616,9 @@ git commit -m "fix: stop the cursor from drifting and stalling on the portrait d
 
 `mainPointsPerMillimeter`는 메인 화면과 그 화면을 미러링하는 화면 가운데 가장 큰 밀도를 돌려준다. 메인 화면이 Sidecar 화면이거나 이 앱의 가상 디스플레이면 0을 돌려준다. 앱은 화면 구성이 바뀔 때마다 배율을 다시 계산한다.
 
-- [x] **Step 3: 제어 창에 "자동" 체크박스를 둔다**
+- [x] **Step 3: 설정 창에 "자동" 체크박스를 둔다**
 
-자동일 때는 슬라이더를 끄고, 계산된 배율을 슬라이더 옆에 보인다.
+슬라이더는 자동일 때도 켜져 있다. 자동일 때는 계산된 배율을 슬라이더의 위치와 옆의 글자로 보인다. 슬라이더를 움직이면 자동이 꺼지고 직접 정한 배율을 쓴다. 슬라이더에는 눈금이 없고, 값은 0.25 단위로 맞춘다. 꺼진 슬라이더는 흰 바탕에서 거의 보이지 않는다.
 
 - [ ] **Step 4: 검증 — 테스트를 통과시키고 체감을 확인한다**
 
@@ -671,7 +676,9 @@ scripts/release-notes.sh 1.0.0
 
 진행 상황 (2027-01-01): 실행 파일은 arm64다. 이미지의 체크섬이 유효하다. 이미지 안에 앱과 Applications 폴더 바로가기가 있고, 앱의 서명이 유효하다. 릴리스 노트 스크립트는 1.0.0 항목을 세 구역으로 출력하고, 없는 버전에서는 실패한다. 인증서 가져오기 절차는 임시 키체인으로 흉내 냈다. 내보낸 인증서 파일만으로 허락 창 없이 서명되고, 서명의 인증서가 로컬 빌드와 같다. 워크플로 파일은 YAML 문법과 단계별 셸 문법만 확인했다.
 
-- [ ] **Step 5: 검증 — 태그를 푸시해 릴리스가 생기는지 확인한다**
+- [x] **Step 5: 검증 — 태그를 푸시해 릴리스가 생기는지 확인한다**
+
+진행 상황 (2027-01-01): 태그 `v1.1.0`을 푸시하니 워크플로의 모든 단계가 성공했다. 릴리스가 만들어지고 DMG가 첨부됐다.
 
 - [x] **Step 6: Commit**
 
@@ -710,18 +717,163 @@ git commit -m "docs: update the plan for the release pipeline"
 git commit -m "chore: release 1.1.0"
 ```
 
-- [ ] **Step 5: 저장소에 비밀값 두 개를 등록한다**
+- [x] **Step 5: 저장소에 비밀값 두 개를 등록한다**
 
 GitHub 저장소의 Settings, Secrets and variables, Actions에서 `SIGNING_CERTIFICATE_P12_BASE64`와 `SIGNING_CERTIFICATE_PASSWORD`를 등록한다. 사용자가 한다.
 
-- [ ] **Step 6: 태그를 푸시하고 릴리스를 확인한다**
+- [x] **Step 6: 태그를 푸시하고 릴리스를 확인한다**
 
 ```bash
 git tag -a v1.1.0 -m "v1.1.0"
 git push origin v1.1.0
 ```
 
-기대 결과: 워크플로가 성공한다. GitHub 릴리스 `Sidecar Pivot v1.1.0`에 `SidecarPivot-macOS-arm64.dmg`가 붙는다. Task 2-5 Step 5도 이때 함께 확인한다.
+기대 결과: 워크플로가 성공한다. GitHub 릴리스 `Sidecar Pivot v1.1.0`에 `SidecarPivot-macOS-arm64.dmg`가 붙는다.
+
+진행 상황 (2027-01-01): 기대 결과와 같다. 인증서 가져오기와 서명 확인 단계가 성공했다. 릴리스 본문은 What's New, Download, Install 구역으로 나온다. 첨부된 DMG를 내려받아 여는 것은 확인하지 못했다.
+
+### Task 2-7: 앱 아이콘, README 구성, 라이선스
+
+**Files:**
+- Create: `scripts/make-icon.swift`
+- Create: `Resources/AppIcon.png`
+- Create: `LICENSE`
+- Modify: `scripts/build-app.sh`
+- Modify: `Resources/Info.plist` (`CFBundleIconFile`을 `AppIcon`으로)
+- Modify: `README.md`
+- Modify: `CHANGELOG.md`
+
+**Interfaces:** 앱 번들의 아이콘 파일은 `Contents/Resources/AppIcon.icns`다.
+
+- [x] **Step 1: 아이콘 원본을 그린다**
+
+```bash
+swift scripts/make-icon.swift
+```
+
+그림은 어두운 둥근 사각형 바탕에 세 가지를 선으로 그린 것이다. 세로 태블릿은 흰 실선이다. 돌리기 전의 가로 태블릿은 세로 태블릿 밖으로 나온 부분만 옅은 점선으로 남긴다. 회전 방향은 노란 화살표 호로 나타낸다.
+
+- [x] **Step 2: 빌드 스크립트가 icns 파일을 만들게 한다**
+
+스크립트는 `sips`로 원본을 10개 크기로 줄이고 `iconutil`로 icns 파일 하나로 묶는다.
+
+- [x] **Step 3: `LICENSE`를 쓴다**
+
+MIT 라이선스다. 저작권자는 GitHub 계정 이름으로 적는다.
+
+- [x] **Step 4: `README.md`의 구성을 바꾼다**
+
+칸의 순서는 머리말(아이콘, 제목, 한 줄 소개, 내려받기 배지), 비교 표, 주요 기능, 알아 둘 점, 설치, 사용법, 동작 방식, 소스에서 빌드, 라이선스다.
+
+- [x] **Step 5: 검증 — 빌드한 앱에 아이콘이 적용되는지 확인한다**
+
+```bash
+scripts/build-app.sh
+```
+
+진행 상황 (2027-01-01): 번들에 `Contents/Resources/AppIcon.icns`가 들어간다. macOS가 이 앱의 아이콘으로 새 그림을 돌려준다. 서명은 유효하다.
+
+- [x] **Step 6: Commit**
+
+```bash
+git commit -m "feat: add an app icon"
+git commit -m "docs: restructure the readme and add the MIT license"
+```
+
+### Task 2-8: 설정 메뉴와 정보 창
+
+**Files:**
+- Create: `Sources/SidecarPivot/AboutPanel.swift`
+- Modify: `Sources/SidecarPivot/SettingsPanel.swift` (창 제목)
+- Modify: `Sources/SidecarPivot/AppDelegate.swift`
+- Modify: `Sources/PivotCore/LaunchPolicy.swift`
+- Modify: `Tests/PivotCoreTests/LaunchPolicyTests.swift`
+- Modify: `Resources/Info.plist` (`NSHumanReadableCopyright`, `CFBundleDevelopmentRegion`)
+- Modify: `scripts/build-app.sh`
+- Modify: `.github/workflows/release.yml`
+- Modify: `README.md`
+- Modify: `CHANGELOG.md`
+
+**Interfaces:** `AboutPanel.show()`, `LaunchAction.stayIdle`, 메뉴 항목 "설정…"과 "Sidecar Pivot 정보"
+
+- [x] **Step 1: 메뉴에 "설정…"과 "Sidecar Pivot 정보"를 넣는다**
+
+메뉴 항목의 순서는 설정…, Sidecar Pivot 정보, 구분선, 종료다. 세로 모드와 회전 방향은 메뉴에 두지 않는다. "설정…"은 설정 창을 띄운다. 단축키는 Command-쉼표다.
+
+- [x] **Step 2: 실행할 때 창을 띄우지 않는다**
+
+`LaunchPolicy`가 `stayIdle`을 돌려주면 앱은 창을 띄우지 않는다. 복원이 실패해도 앱은 설정 창을 띄우지 않는다.
+
+- [x] **Step 3: `AboutPanel.swift`를 쓴다**
+
+`AboutPanel.show()`는 `orderFrontStandardAboutPanel`을 부른다. 버전은 `CFBundleShortVersionString`에서, 빌드 번호는 `CFBundleVersion`에서 읽는다. 본문은 개발자 이름, 이메일, 저장소 주소 세 줄이다. 이메일과 저장소 주소는 누르면 열린다. 저장소 주소는 `https://` 없이 보인다. 붙이면 창의 폭을 넘어 두 줄로 나뉜다. 저작권 문구는 `Info.plist`의 `NSHumanReadableCopyright`다.
+
+`Info.plist`의 `CFBundleDevelopmentRegion`은 `ko`다. 이 값이 없으면 표준 정보 창이 버전 줄의 낱말을 영어로 보인다.
+
+- [x] **Step 4: 빌드 번호를 번들에 넣는다**
+
+`scripts/build-app.sh`는 `git rev-list --count HEAD`의 결과를 번들의 `CFBundleVersion`에 넣는다. git 저장소가 아니면 `Resources/Info.plist`의 값을 쓴다. 릴리스 워크플로의 체크아웃 단계는 `fetch-depth: 0`으로 전체 커밋 기록을 받는다.
+
+- [x] **Step 5: 검증 — 테스트와 창을 확인한다**
+
+```bash
+swift test
+scripts/build-app.sh
+plutil -extract CFBundleVersion raw build/SidecarPivot.app/Contents/Info.plist
+```
+
+| 확인 항목 | 기대 결과 |
+|---|---|
+| 단위 테스트 | 30개가 통과한다 |
+| 번들의 빌드 번호 | 커밋 수와 같다 |
+| 저장된 상태 없이 실행 | 창이 뜨지 않는다 |
+| 실행 중인 앱을 다시 실행 | 설정 창이 뜬다 |
+| 정보 창 | 버전, 빌드 번호, 개발자 이름, 이메일, 저장소 주소, 저작권이 보인다 |
+| 메뉴 항목 | 설정…, Sidecar Pivot 정보, 종료만 있다. 세 항목 모두 켜져 있다 |
+| 메뉴의 "설정…" | 설정 창이 뜬다. 사용자가 확인한다 |
+| 메뉴의 "Sidecar Pivot 정보" | 정보 창이 뜬다. 사용자가 확인한다 |
+
+진행 상황 (2027-01-01): 테스트 30개가 통과한다. 번들의 빌드 번호는 22이고 커밋 수와 같다. 저장된 상태가 없는 앱 사본은 실행할 때 창을 띄우지 않았다. 그 사본을 다시 실행하자 설정 창이 떴고 로그에 `settings shown on reopen`이 남았다. 정보 창은 `버전 1.1.0(빌드 22)`, 개발자 이름, 이메일, 저장소 주소, 저작권 문구를 보이고 링크 두 개를 담는다. 사용자가 메뉴의 "설정…"과 "Sidecar Pivot 정보"가 창을 여는 것을 확인했다. 메뉴 항목은 `AppDelegate`를 검증용 실행 파일로 띄우고 메뉴를 코드로 열어 확인했다. 항목은 설정…, Sidecar Pivot 정보, 종료이고 모두 켜져 있다. 첫째 항목은 설정 창을 띄우고 둘째 항목은 정보 창을 띄운다.
+
+- [x] **Step 6: Commit**
+
+```bash
+git commit -m "fix: keep the cursor speed slider usable in automatic mode"
+git commit -m "feat: open settings from the menu and add an about panel"
+```
+
+### Task 2-9: 1.2.0 릴리스
+
+**Files:**
+- Modify: `CHANGELOG.md`
+- Modify: `Resources/Info.plist` (`CFBundleShortVersionString`을 1.2.0으로)
+
+- [x] **Step 1: `CHANGELOG.md`의 Unreleased 항목을 1.2.0으로 옮기고 버전을 올린다**
+
+- [x] **Step 2: 검증 — 테스트와 빌드를 실행한다**
+
+```bash
+swift test
+scripts/make-dmg.sh
+scripts/release-notes.sh 1.2.0
+```
+
+- [x] **Step 3: Commit**
+
+```bash
+git commit -m "docs: update the plan for the settings menu and about panel"
+git commit -m "chore: release 1.2.0"
+```
+
+- [ ] **Step 4: 태그를 푸시하고 릴리스를 확인한다**
+
+```bash
+git push origin main
+git tag -a v1.2.0 -m "v1.2.0"
+git push origin v1.2.0
+```
+
+기대 결과: 워크플로가 성공한다. GitHub 릴리스 `Sidecar Pivot v1.2.0`에 `SidecarPivot-macOS-arm64.dmg`가 붙는다.
 
 ### 착수 전 항목 (Draft)
 
@@ -733,7 +885,7 @@ Phase 1 검증 V5-V9를 통과하면 세부화한다.
 
 ## Self-Review
 
-**Spec coverage:** spec이 없다. §0의 결정 19개는 Task 1-1(결정 1, 11), Task 1-2(결정 5, 9), Task 1-3(결정 3, 6), Task 1-4(결정 4), Task 1-5(결정 7, 8), Task 1-7(결정 13), Task 1-8(결정 12), Task 1-9(결정 14), Task 2-1(결정 10), Task 2-2(결정 15), Task 2-3(결정 16, 19), Task 2-4(결정 17), Task 2-5(결정 18)에 대응한다. 결정 2는 구현이 없다.
+**Spec coverage:** spec이 없다. §0의 결정 22개는 Task 1-1(결정 1, 11), Task 1-2(결정 5, 9), Task 1-3(결정 3, 6), Task 1-4(결정 4), Task 1-5(결정 7, 8), Task 1-7(결정 13), Task 1-8(결정 12), Task 1-9(결정 14), Task 2-1(결정 10), Task 2-2(결정 15), Task 2-3(결정 16, 19), Task 2-4(결정 17), Task 2-5(결정 18), Task 2-7(결정 20), Task 2-8(결정 12, 21, 22)에 대응한다. 결정 2는 구현이 없다.
 
 **Placeholder scan:** TBD와 TODO가 없다. 미완 항목은 체크박스로 추적한다.
 
