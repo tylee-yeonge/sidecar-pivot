@@ -922,6 +922,7 @@ git push origin v1.2.0
 | 새 버전 없음 | 최신 버전입니다 | 꺼짐 |
 | 새 버전 있음 | 새 버전 <버전> 있음 | 켜짐 |
 | 피드를 읽지 못함 | 확인하지 못했습니다 | 꺼짐 |
+| 디스크 이미지 안이나 macOS가 옮긴 임시 위치에서 실행 중 | Applications 폴더에서 실행하세요 | 꺼짐 |
 | 설치하는 중 | 업데이트하는 중… | 꺼짐 |
 
 - [x] **Step 3: 빌드 스크립트가 프레임워크를 묶고 서명하게 한다**
@@ -944,6 +945,7 @@ git push origin v1.2.0
 | 설치된 빌드 번호가 피드와 같다 | 최신 버전입니다 |
 | 피드의 빌드 번호가 더 크다 | 새 버전 9.9.9 있음. 번들은 바뀌지 않는다 |
 | 이어서 `startUpdate()`를 부른다 | 업데이트하는 중…. 2초 안에 번들이 새 버전으로 바뀌고 앱이 다시 실행된다 |
+| 마운트한 디스크 이미지 안에서 실행한다 | Applications 폴더에서 실행하세요 |
 
 화면의 버튼을 직접 누르는 것은 확인하지 못했다. 설정 창의 배치는 그림으로 떠서 확인했다.
 
@@ -1015,6 +1017,50 @@ git push origin v1.3.0
 기대 결과: 워크플로가 성공한다. GitHub 릴리스 `Sidecar Pivot v1.3.0`에 `SidecarPivot-macOS-arm64.dmg`와 `appcast.xml`이 붙는다. 피드 주소 `releases/latest/download/appcast.xml`이 1.3.0을 담은 피드를 돌려준다.
 
 진행 상황 (2027-01-01): 기대 결과와 같다. 워크플로의 피드 생성 단계가 성공했다. 피드는 빌드 번호 34와 v1.3.0의 DMG 주소를 담는다. 릴리스의 DMG는 피드의 EdDSA 서명과 `Info.plist`의 공개 키로 검증된다. 실제 피드를 읽은 검증용 실행 파일은 빌드 번호 29에서 `새 버전 1.3.0 있음`을, 빌드 번호 34에서 `최신 버전입니다`를 보였다. 실제 피드로 새 버전을 설치하는 것은 확인하지 못했다. 다음 릴리스에서 확인한다.
+
+### Task 2-12: 1.3.1 릴리스
+
+**Files:**
+- Modify: `Sources/SidecarPivot/AppUpdater.swift` (실행 위치 때문에 확인이 거부될 때의 상태)
+- Modify: `Sources/SidecarPivot/SettingsPanel.swift` (결과 글자의 폭)
+- Modify: `README.md`
+- Modify: `CHANGELOG.md`
+- Modify: `Resources/Info.plist` (`CFBundleShortVersionString`을 1.3.1로)
+
+- [x] **Step 1: 실행 위치 때문에 확인이 거부되면 이유를 알린다**
+
+Sparkle은 앱이 디스크 이미지 안이나 macOS가 옮긴 읽기 전용 임시 위치에서 실행 중이면 확인을 거부한다. 오류 코드는 `SURunningFromDiskImageError`와 `SURunningTranslocated`다. 이때 결과 글자는 "Applications 폴더에서 실행하세요"다.
+
+- [x] **Step 2: `README.md`의 설치 안내에 처음 실행할 때의 순서를 적는다**
+
+- [x] **Step 3: `CHANGELOG.md`의 Unreleased 항목을 1.3.1로 옮기고 버전을 올린다**
+
+- [x] **Step 4: 검증 — 테스트와 빌드를 실행한다**
+
+```bash
+swift test
+scripts/make-dmg.sh
+scripts/release-notes.sh 1.3.1
+```
+
+- [x] **Step 5: Commit**
+
+```bash
+git commit -m "fix: explain a failed update check when the app runs outside Applications"
+git commit -m "docs: describe the first launch in the readme"
+git commit -m "docs: update the plan for the 1.3.1 release"
+git commit -m "chore: release 1.3.1"
+```
+
+- [ ] **Step 6: 태그를 푸시하고 릴리스를 확인한다**
+
+```bash
+git push origin main
+git tag -a v1.3.1 -m "v1.3.1"
+git push origin v1.3.1
+```
+
+기대 결과: 워크플로가 성공한다. GitHub 릴리스 `Sidecar Pivot v1.3.1`에 `SidecarPivot-macOS-arm64.dmg`와 `appcast.xml`이 붙는다. 1.3.0의 빌드 번호 34로 실제 피드를 읽으면 새 버전 1.3.1이 보인다.
 
 ### 착수 전 항목 (Draft)
 
