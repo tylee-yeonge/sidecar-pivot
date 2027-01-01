@@ -1,0 +1,47 @@
+# v로 시작하는 태그를 푸시하면 DMG를 만들어 GitHub 릴리스에 올린다.
+# 릴리스 노트는 CHANGELOG.md에서 해당 버전의 항목을 뽑아 쓴다.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+# 릴리스를 만들고 파일을 올리려면 저장소 내용에 대한 쓰기 권한이 필요하다.
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      # 태그와 Info.plist의 버전이 다르면 잘못된 이름의 파일이 올라가므로 여기서 멈춘다.
+      - name: Check that the tag matches the app version
+        run: |
+          VERSION="$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)"
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME does not match Info.plist version $VERSION" >&2
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Run tests
+        run: swift test
+
+      # 실행기에는 서명 인증서가 없으므로 빌드 스크립트가 ad-hoc 서명한다.
+      - name: Build the disk image
+        run: scripts/make-dmg.sh
+
+      - name: Extract release notes from the changelog
+        run: scripts/release-notes.sh "$VERSION" > build/release-notes.md
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "build/SidecarPivot-$VERSION.dmg" \
+            --title "Sidecar Pivot $VERSION" \
+            --notes-file build/release-notes.md
