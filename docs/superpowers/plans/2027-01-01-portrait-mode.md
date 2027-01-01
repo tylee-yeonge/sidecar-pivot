@@ -60,6 +60,12 @@ flowchart LR
 | 20 | 앱 아이콘 | 원본 그림은 스크립트로 그리고 1024픽셀 PNG 하나를 저장소에 둔다. 크기별 그림과 icns 파일은 빌드할 때 만든다 | 그림을 고칠 때 스크립트만 고치면 된다. 저장소에 크기별 파일 10개를 두지 않는다 |
 | 21 | 정보 창 | macOS의 표준 정보 창을 쓴다. 버전과 빌드 번호는 번들의 `Info.plist`에서 읽는다. 개발자 이름, 이메일, 저장소 주소는 `AboutPanel`의 상수다 | 표준 정보 창은 아이콘, 이름, 버전, 저작권을 스스로 배치한다. 창을 따로 만들지 않는다 |
 | 22 | 빌드 번호 | 빌드 스크립트가 커밋 수(`git rev-list --count HEAD`)를 번들의 `CFBundleVersion`에 넣는다. 저장소의 `Info.plist`에는 자리값 1을 둔다. 릴리스 워크플로는 전체 커밋 기록을 받는다 | 커밋 수는 커밋할 때마다 늘어서 빌드를 구분한다. 손으로 올리는 값은 빠뜨리기 쉽다. 워크플로의 기본 체크아웃은 커밋 하나만 받아서 커밋 수가 1이 된다 |
+| 23 | 자동 업데이트 | Sparkle 2 프레임워크를 쓴다. 업데이트 파일은 Sparkle의 EdDSA 키로 서명한다 | Sparkle은 Apple의 공증 없이 EdDSA 서명으로 업데이트 파일을 검증한다. 내려받기, 서명 검증, 교체, 재실행을 직접 구현하면 검증 실수가 보안 사고가 된다. 새 버전을 알리기만 하는 방식은 설치가 수동이라 비채택 |
+| 24 | 업데이트 피드 | 릴리스마다 `appcast.xml`을 DMG와 함께 첨부한다. 앱은 `releases/latest/download/appcast.xml`을 읽는다. 피드는 최신 버전 하나만 담는다 | 주소가 고정이라 피드를 따로 올려 둘 곳이 필요 없다. 이전 버전은 모두 최신 DMG 전체를 받아 교체한다 |
+| 25 | 업데이트 확인 | 자동 확인을 기본으로 켠다(`SUEnableAutomaticChecks`). 주기는 Sparkle의 기본값인 하루다. 설정 창의 체크박스로 끌 수 있다 | 기본값을 정하지 않으면 Sparkle이 두 번째 실행에서 허락을 묻는 창을 띄운다. 메뉴바 앱에서는 그 창이 다른 창 뒤에 묻힌다 |
+| 26 | 새 버전 알림 | 예약된 확인에서 새 버전을 찾으면 Sparkle이 창을 맨 앞에 띄울 수 있을 때만 창을 띄운다. 그렇지 않으면 메뉴의 "업데이트 확인…" 항목의 제목을 새 버전 이름으로 바꾼다 | 이 앱은 Dock 아이콘이 없다. 다른 앱의 창 뒤에 뜬 창은 다시 찾기 어렵다 |
+| 27 | Sparkle 프레임워크 묶기 | 빌드 스크립트가 프레임워크를 `Contents/Frameworks`에 복사한다. XPC 서비스, 헤더, 모듈 정의는 뺀다. 프레임워크는 ad-hoc으로 다시 서명하고, 인증서는 앱 번들에만 쓴다 | Xcode가 없어서 프레임워크를 넣고 서명하는 단계를 스크립트가 한다. XPC 서비스는 샌드박스를 쓰는 앱에만 필요하다. 앱 번들의 서명이 프레임워크의 해시를 포함한다. 키체인의 키를 쓰는 서명이 여러 번이면 키 사용을 묻는 창도 그만큼 뜬다. Sparkle은 EdDSA 서명이 맞으면 코드 서명의 종류를 따지지 않는다 |
+| 28 | 직접 확인과 설치 | 자동 확인이 꺼져 있으면 설정 창에 "최신 버전 확인" 버튼, 확인 결과, "업데이트 시작" 버튼을 보인다. 확인은 설치를 제안하지 않는 `checkForUpdateInformation`으로 한다. 설치는 Sparkle 표준 화면의 하위 클래스가 묻는 창을 건너뛰게 해서 시작한다. 확인 결과는 확인이 끝난 뒤에 화면에 반영한다 | 자동 확인을 끈 사용자에게는 새 버전을 알 방법이 따로 필요하다. "업데이트 시작"을 누른 사용자는 이미 설치를 고른 것이라 다시 묻지 않는다. 내려받기 진행 창과 오류 창은 Sparkle의 것을 그대로 쓴다. Sparkle은 진행 중인 확인이 끝나기 전에는 설치 요청을 받지 않는다 |
 
 ## 0.1 이 계획이 보장하지 않는 것
 
@@ -877,6 +883,137 @@ git push origin v1.2.0
 
 진행 상황 (2027-01-01): 기대 결과와 같다. 릴리스 본문은 What's New, Download, Install 구역으로 나온다. 최신 릴리스 주소는 v1.2.0을 가리킨다. 첨부된 DMG를 내려받아 여는 것은 확인하지 못했다.
 
+### Task 2-10: 자동 업데이트
+
+**Files:**
+- Create: `Sources/SidecarPivot/AppUpdater.swift`
+- Create: `scripts/make-appcast.sh`
+- Create: `Package.resolved`
+- Modify: `Package.swift` (Sparkle 의존성, 실행 파일의 런타임 검색 경로)
+- Modify: `Sources/SidecarPivot/AppDelegate.swift`
+- Modify: `Sources/SidecarPivot/SettingsPanel.swift`
+- Modify: `Resources/Info.plist` (`SUFeedURL`, `SUPublicEDKey`, `SUEnableAutomaticChecks`)
+- Modify: `scripts/build-app.sh`
+- Modify: `.github/workflows/release.yml`
+- Modify: `README.md`
+- Modify: `CHANGELOG.md`
+
+**Interfaces:**
+- `AppUpdater`: `menuItem`, `automaticallyChecksForUpdates`, `checkForUpdates()`, `checkLatestVersion()`, `startUpdate()`, `status`, `onStatusChanged`
+- `DirectInstallUserDriver`: `installsWithoutAsking`이 true인 동안 묻는 창을 건너뛰는 Sparkle 표준 화면
+- 저장소 비밀값 `SPARKLE_PRIVATE_KEY`는 업데이트 파일을 서명하는 EdDSA 개인 키다.
+- 피드 주소는 `https://github.com/tylee-yeonge/sidecar-pivot/releases/latest/download/appcast.xml`이다.
+- Sparkle은 `CFBundleVersion`으로 새 버전을 판단한다. 릴리스마다 이 값이 커져야 한다.
+
+- [x] **Step 1: Sparkle 의존성을 넣는다**
+
+`Package.swift`에 `https://github.com/sparkle-project/Sparkle`을 넣는다. 실행 파일의 런타임 검색 경로에 `@executable_path/../Frameworks`를 더한다.
+
+진행 상황 (2027-01-01): Command Line Tools만으로 Sparkle 2.11.2의 바이너리 패키지가 받아지고 링크된다.
+
+- [x] **Step 2: `AppUpdater.swift`를 쓰고 메뉴와 설정 창에 연결한다**
+
+메뉴에 "업데이트 확인…"을 넣는다. 설정 창에 "자동으로 업데이트 확인" 체크박스를 넣는다. 예약된 확인의 알림 방식은 결정 26을 따른다. 자동 확인이 꺼져 있을 때의 버튼과 결과 글자는 결정 28을 따른다.
+
+| 상태 | 결과 글자 | "업데이트 시작" |
+|---|---|---|
+| 확인하기 전 | 없음 | 꺼짐 |
+| 확인하는 중 | 확인하는 중… | 꺼짐 |
+| 새 버전 없음 | 최신 버전입니다 | 꺼짐 |
+| 새 버전 있음 | 새 버전 <버전> 있음 | 켜짐 |
+| 피드를 읽지 못함 | 확인하지 못했습니다 | 꺼짐 |
+| 설치하는 중 | 업데이트하는 중… | 꺼짐 |
+
+- [x] **Step 3: 빌드 스크립트가 프레임워크를 묶고 서명하게 한다**
+
+복사는 심볼릭 링크를 보존하는 `ditto`로 한다. 서명은 결정 27을 따른다. 프레임워크 안의 `Autoupdate`와 `Updater.app`은 Sparkle이 배포한 ad-hoc 서명을 그대로 둔다.
+
+진행 상황 (2027-01-01): `codesign --verify --deep --strict`가 통과한다. 앱 번들의 요구 조건은 번들 식별자와 인증서로 나온다. 번들 크기는 3.0MB다.
+
+- [x] **Step 4: 검증 — 로컬 피드로 업데이트를 설치한다**
+
+시험용 키로 서명한 피드를 이 Mac의 HTTP 서버로 제공한다. 빌드 번호를 낮춘 앱 사본이 피드를 읽고 새 버전으로 바뀌는지 확인한다.
+
+진행 상황 (2027-01-01): 빌드 번호 1인 사본이 실행 직후 피드를 읽고 DMG를 내려받았다. 설치 도구의 로그에 `EdDSA signature is correct for update`가 남았다. 사본을 종료하자 번들이 빌드 번호 100으로 바뀌었다. 바뀐 번들은 서명이 유효하고 격리 표시가 없으며 바로 실행된다. 두 사본은 번들 식별자를 바꾸고 ad-hoc으로 서명한 것이다. 업데이트 창에서 설치를 누르는 경로는 확인하지 못했다. 인증서로 서명한 두 릴리스 사이의 업데이트도 확인하지 못했다.
+
+설정 창의 두 버튼이 부르는 `checkLatestVersion()`과 `startUpdate()`는 같은 피드로 확인했다. 검증용 실행 파일이 `AppUpdater`를 그대로 쓴다.
+
+| 상황 | 결과 |
+|---|---|
+| 피드 서버가 꺼져 있다 | 확인하지 못했습니다 |
+| 설치된 빌드 번호가 피드와 같다 | 최신 버전입니다 |
+| 피드의 빌드 번호가 더 크다 | 새 버전 9.9.9 있음. 번들은 바뀌지 않는다 |
+| 이어서 `startUpdate()`를 부른다 | 업데이트하는 중…. 2초 안에 번들이 새 버전으로 바뀌고 앱이 다시 실행된다 |
+
+화면의 버튼을 직접 누르는 것은 확인하지 못했다. 설정 창의 배치는 그림으로 떠서 확인했다.
+
+- [x] **Step 5: 업데이트 서명 키를 만들고 공개 키를 `Info.plist`에 넣는다**
+
+```bash
+.build/artifacts/sparkle/Sparkle/bin/generate_keys
+```
+
+개인 키는 로그인 키체인에 남는다. 사용자가 개인 키를 저장소 비밀값 `SPARKLE_PRIVATE_KEY`로 등록한다.
+
+진행 상황 (2027-01-01): 키를 만들었고 공개 키가 `Info.plist`에 있다. 내보낸 개인 키에서 계산한 공개 키가 `Info.plist`의 값과 같다. 비밀값 등록은 남아 있다.
+
+- [x] **Step 6: 릴리스 워크플로가 피드를 만들어 첨부하게 한다**
+
+`scripts/make-appcast.sh <태그>`가 `build/appcast.xml`을 만든다. 워크플로는 이 파일을 DMG와 함께 릴리스에 첨부한다. 비밀값이 없으면 릴리스를 만들지 않는다.
+
+진행 상황 (2027-01-01): 환경 변수로 키를 넘겨 `scripts/make-appcast.sh`를 실행하니 서명이 든 피드가 나온다. 피드는 빌드 번호, 버전, 최소 macOS 14.0, arm64 요구 사항, 태그별 DMG 주소를 담는다. 워크플로에서의 실행과 키체인에서 키를 읽는 경로는 확인하지 못했다.
+
+- [x] **Step 7: 검증 — 테스트와 빌드를 실행한다**
+
+```bash
+swift test
+scripts/make-dmg.sh
+codesign --verify --deep --strict build/SidecarPivot.app
+```
+
+진행 상황 (2027-01-01): 테스트 30개가 통과한다. DMG는 1.7MB다. 설정 창에 "자동으로 업데이트 확인" 체크박스가 보인다.
+
+- [x] **Step 8: Commit**
+
+```bash
+git commit -m "feat: add automatic updates with Sparkle"
+git commit -m "ci: publish a signed update feed with each release"
+git commit -m "docs: describe automatic updates in the readme"
+```
+
+### Task 2-11: 1.3.0 릴리스
+
+**Files:**
+- Modify: `CHANGELOG.md`
+- Modify: `Resources/Info.plist` (`CFBundleShortVersionString`을 1.3.0으로)
+
+- [x] **Step 1: `CHANGELOG.md`의 Unreleased 항목을 1.3.0으로 옮기고 버전을 올린다**
+
+- [x] **Step 2: 검증 — 테스트와 빌드를 실행한다**
+
+```bash
+swift test
+scripts/make-dmg.sh
+scripts/release-notes.sh 1.3.0
+```
+
+- [x] **Step 3: Commit**
+
+```bash
+git commit -m "docs: update the plan for automatic updates"
+git commit -m "chore: release 1.3.0"
+```
+
+- [ ] **Step 4: 태그를 푸시하고 릴리스를 확인한다**
+
+```bash
+git push origin main
+git tag -a v1.3.0 -m "v1.3.0"
+git push origin v1.3.0
+```
+
+기대 결과: 워크플로가 성공한다. GitHub 릴리스 `Sidecar Pivot v1.3.0`에 `SidecarPivot-macOS-arm64.dmg`와 `appcast.xml`이 붙는다. 피드 주소 `releases/latest/download/appcast.xml`이 1.3.0을 담은 피드를 돌려준다.
+
 ### 착수 전 항목 (Draft)
 
 Phase 1 검증 V5-V9를 통과하면 세부화한다.
@@ -887,7 +1024,7 @@ Phase 1 검증 V5-V9를 통과하면 세부화한다.
 
 ## Self-Review
 
-**Spec coverage:** spec이 없다. §0의 결정 22개는 Task 1-1(결정 1, 11), Task 1-2(결정 5, 9), Task 1-3(결정 3, 6), Task 1-4(결정 4), Task 1-5(결정 7, 8), Task 1-7(결정 13), Task 1-8(결정 12), Task 1-9(결정 14), Task 2-1(결정 10), Task 2-2(결정 15), Task 2-3(결정 16, 19), Task 2-4(결정 17), Task 2-5(결정 18), Task 2-7(결정 20), Task 2-8(결정 12, 21, 22)에 대응한다. 결정 2는 구현이 없다.
+**Spec coverage:** spec이 없다. §0의 결정 28개는 Task 1-1(결정 1, 11), Task 1-2(결정 5, 9), Task 1-3(결정 3, 6), Task 1-4(결정 4), Task 1-5(결정 7, 8), Task 1-7(결정 13), Task 1-8(결정 12), Task 1-9(결정 14), Task 2-1(결정 10), Task 2-2(결정 15), Task 2-3(결정 16, 19), Task 2-4(결정 17), Task 2-5(결정 18), Task 2-7(결정 20), Task 2-8(결정 12, 21, 22), Task 2-10(결정 23-28)에 대응한다. 결정 2는 구현이 없다.
 
 **Placeholder scan:** TBD와 TODO가 없다. 미완 항목은 체크박스로 추적한다.
 
