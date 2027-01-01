@@ -252,9 +252,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 슬라이더로 정한 커서 이동 배율을 저장하고 실행 중인 세션에 반영한다.
     ///
+    /// 슬라이더를 움직였다는 것은 배율을 직접 정하겠다는 뜻이므로 자동을 끈다.
+    ///
     /// - Parameter gain: 새 이동 배율
     private func applyCursorGain(_ gain: Double) {
         cursorGain = gain
+        isCursorGainAutomatic = false
         session.setCursorGain(CGFloat(effectiveCursorGain))
         refreshControls()
     }

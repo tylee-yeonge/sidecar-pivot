@@ -38,7 +38,7 @@ final class ControlPanel: NSObject {
     private let pivotSwitch = NSSwitch()
     /// 회전 방향을 고르는 컨트롤. 칸의 순서는 `RotationDirection.allCases`와 같다.
     private let directionControl: NSSegmentedControl
-    /// 세로 화면의 커서 이동 배율을 고르는 슬라이더. 1배에서 4배까지 0.25 단위로 움직인다.
+    /// 세로 화면의 커서 이동 배율을 고르는 슬라이더. 1배에서 4배까지 움직이고, 값은 0.25 단위로 맞춘다.
     private let gainSlider = NSSlider(value: 1, minValue: 1, maxValue: 4, target: nil, action: nil)
     /// 슬라이더 옆에 현재 배율을 보이는 글자
     private let gainLabel = NSTextField(labelWithString: "")
@@ -79,9 +79,6 @@ final class ControlPanel: NSObject {
         directionControl.action = #selector(directionChanged)
         gainSlider.target = self
         gainSlider.action = #selector(gainChanged)
-        // 눈금 13개는 1배부터 4배까지 0.25 간격이다. 슬라이더는 눈금 위에만 멈춘다.
-        gainSlider.numberOfTickMarks = 13
-        gainSlider.allowsTickMarkValuesOnly = true
         gainSlider.widthAnchor.constraint(equalToConstant: 180).isActive = true
         // 배율 글자의 폭을 고정한다. 값이 바뀔 때 창 안의 배치가 흔들리지 않는다.
         gainLabel.widthAnchor.constraint(equalToConstant: 52).isActive = true
@@ -149,7 +146,7 @@ final class ControlPanel: NSObject {
     ///   - isRunning: 세로 모드가 켜져 있는지 여부
     ///   - isBusy: 켜거나 끄는 작업이 진행 중인지 여부
     ///   - direction: 현재 회전 방향
-    ///   - cursorGain: 지금 적용 중인 세로 화면의 커서 이동 배율
+    ///   - cursorGain: 지금 적용 중인 세로 화면의 커서 이동 배율. 자동이면 계산된 값이다
     ///   - isCursorGainAutomatic: 배율을 화면 크기에 맞춰 자동으로 정하는지 여부
     ///   - restoreOnLaunch: 실행할 때 이전 상태로 시작할지 여부
     func update(
@@ -167,8 +164,6 @@ final class ControlPanel: NSObject {
         }
         directionControl.selectedSegment = RotationDirection.allCases.firstIndex(of: direction) ?? 0
         gainSlider.doubleValue = cursorGain
-        // 자동일 때는 슬라이더로 값을 바꿀 수 없다. 계산된 배율은 옆의 글자로 보인다.
-        gainSlider.isEnabled = !isCursorGainAutomatic
         gainLabel.stringValue = String(format: "%.2f배", cursorGain)
         autoGainCheckbox.state = isCursorGainAutomatic ? .on : .off
         restoreCheckbox.state = restoreOnLaunch ? .on : .off
@@ -189,9 +184,9 @@ final class ControlPanel: NSObject {
         onChangeRestoreOnLaunch?(restoreCheckbox.state == .on)
     }
 
-    /// 커서 속도 슬라이더를 움직이면 불린다.
+    /// 커서 속도 슬라이더를 움직이면 불린다. 값을 0.25 단위로 맞춰 넘긴다.
     @objc private func gainChanged() {
-        onChangeCursorGain?(gainSlider.doubleValue)
+        onChangeCursorGain?((gainSlider.doubleValue * 4).rounded() / 4)
     }
 
     /// 회전 방향 컨트롤에서 칸을 고르면 불린다.
