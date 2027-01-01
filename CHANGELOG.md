@@ -6,16 +6,21 @@
 - 버전 번호는 [Semantic Versioning 2.0.0](https://semver.org/lang/ko/)을 따른다.
 - 버전 번호의 원본은 `Resources/Info.plist`의 `CFBundleShortVersionString`이다.
 - 릴리스할 때는 `Info.plist`의 버전, 이 파일의 항목, git 태그 `vX.Y.Z`를 함께 올린다.
-- 태그 `vX.Y.Z`를 푸시하면 GitHub Actions가 테스트를 돌리고 DMG를 만들어 GitHub 릴리스에 올린다. 릴리스 노트는 이 파일의 해당 버전 항목이다.
+- 태그 `vX.Y.Z`를 푸시하면 GitHub Actions가 테스트를 돌리고 DMG를 만들어 GitHub 릴리스에 올린다. 릴리스 본문은 이 파일의 해당 버전 항목에 내려받기와 설치 안내를 붙인 것이다.
 
 ## [Unreleased]
 
+## [1.1.0] - 2027-01-01
+
 ### Added
 
-- 커서 속도 자동 맞춤. 제어 창의 "자동" 체크박스를 켜면 앱이 메인 화면과 아이패드의 포인트 밀도를 비교해 이동 배율을 정한다. 같은 손 움직임에 커서가 두 화면에서 같은 길이를 간다. 기본값은 켜짐이다. 끄면 슬라이더로 정한 배율을 쓴다.
-- 디스크 이미지 스크립트 `scripts/make-dmg.sh`. 앱과 Applications 폴더 바로가기를 담은 `build/SidecarPivot-<버전>.dmg`를 만든다.
-- 릴리스 워크플로 `.github/workflows/release.yml`과 릴리스 노트 스크립트 `scripts/release-notes.sh`.
 - 이전 상태 복원. 앱은 사용자가 스위치나 메뉴로 정한 세로 모드의 켜짐 여부를 저장한다. 실행할 때 마지막 상태가 켜짐이면 세로 모드를 바로 켜고 제어 창은 띄우지 않는다. 이때 Sidecar가 연결되어 있지 않으면 오류 창 없이 제어 창을 띄운다. 제어 창의 "실행할 때 이전 상태로 시작" 체크박스로 끌 수 있다. 기본값은 켜짐이다.
+- 커서 속도 자동 맞춤. 제어 창의 "자동" 체크박스를 켜면 앱이 메인 화면과 아이패드의 포인트 밀도를 비교해 이동 배율을 정한다. 같은 손 움직임에 커서가 두 화면에서 같은 길이를 간다. 기본값은 켜짐이다. 끄면 슬라이더로 정한 배율을 쓴다.
+- DMG 배포. GitHub 릴리스에 Apple Silicon용 `SidecarPivot-macOS-arm64.dmg`를 올린다. 모든 릴리스를 같은 자체 서명 인증서로 서명한다. 같은 인증서로 서명한 릴리스끼리는 새 버전으로 바꿔도 화면 기록 권한이 유지된다.
+- `README.md`. 설치, 사용법, 동작 방식, 빌드와 릴리스 절차를 적었다.
+- 디스크 이미지 스크립트 `scripts/make-dmg.sh`. 앱과 Applications 폴더 바로가기를 담은 `build/SidecarPivot-macOS-arm64.dmg`를 만든다.
+- 릴리스 워크플로 `.github/workflows/release.yml`. 태그 푸시, 릴리스 게시, 수동 실행에 반응해 DMG를 GitHub 릴리스에 첨부한다. 저장소 비밀값에 든 인증서로 앱을 서명하고, 비밀값이 없으면 릴리스를 만들지 않는다.
+- 릴리스 노트 스크립트 `scripts/release-notes.sh`. 릴리스 본문을 What's New, Download, Install 세 구역으로 만든다.
 - 인증서 생성 스크립트 `scripts/create-signing-cert.sh`. 로그인 키체인에 자체 서명 코드 서명 인증서 `Sidecar Pivot Local Signing`을 만든다. 인증서가 이미 있으면 아무것도 하지 않는다.
 
 ### Changed
@@ -52,5 +57,6 @@
 - Sidecar 연결이 끊기면 세로 모드가 꺼진다. 다시 연결해도 자동으로 켜지지 않는다.
 - 커서 속도 보정은 펜 태블릿처럼 절대 좌표를 쓰는 입력 장치에서 확인하지 않았다.
 
-[Unreleased]: https://github.com/tylee-yeonge/sidecar-pivot/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/tylee-yeonge/sidecar-pivot/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.1.0
 [1.0.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.0.0
