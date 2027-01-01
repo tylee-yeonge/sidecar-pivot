@@ -115,8 +115,8 @@ final class SettingsPanel: NSObject {
         startUpdateButton.target = self
         startUpdateButton.action = #selector(startUpdatePressed)
         updateStatusLabel.textColor = .secondaryLabelColor
-        // 결과 글자의 폭을 고정한다. 글자가 바뀔 때 창의 폭이 흔들리지 않는다.
-        updateStatusLabel.widthAnchor.constraint(equalToConstant: 150).isActive = true
+        // 결과 글자의 폭을 가장 긴 글자에 맞춰 고정한다. 글자가 바뀔 때 창의 폭이 흔들리지 않는다.
+        updateStatusLabel.widthAnchor.constraint(equalToConstant: 200).isActive = true
         let updateRow = NSStackView(views: [updateCheckbox, checkVersionButton, updateStatusLabel])
         updateRow.spacing = 8
         // target이 nil이면 동작이 응답 체인을 따라 NSApplication까지 올라간다.

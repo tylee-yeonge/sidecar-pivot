@@ -74,6 +74,9 @@ final class AppUpdater: NSObject, @preconcurrency SPUStandardUserDriverDelegate,
         case available(String)
         /// 피드를 읽지 못했다.
         case failed
+        /// 앱이 업데이트할 수 없는 위치에서 실행 중이다.
+        /// 디스크 이미지 안에서 실행했거나, 내려받은 자리에서 실행해 macOS가 읽기 전용 임시 위치로 옮겨 실행한 경우다.
+        case unsupportedLocation
         /// 새 버전을 내려받아 설치하는 중이다.
         case installing
     }
@@ -138,6 +141,8 @@ final class AppUpdater: NSObject, @preconcurrency SPUStandardUserDriverDelegate,
             return "새 버전 \(version) 있음"
         case .failed:
             return "확인하지 못했습니다"
+        case .unsupportedLocation:
+            return "Applications 폴더에서 실행하세요"
         case .installing:
             return "업데이트하는 중…"
         }
@@ -219,9 +224,21 @@ final class AppUpdater: NSObject, @preconcurrency SPUStandardUserDriverDelegate,
         } else if let result {
             status = result
         } else if status == .checking {
-            // 새 버전이 있다는 알림도 없다는 알림도 없이 끝났다. 피드를 읽지 못한 것이다.
-            status = .failed
+            // 새 버전이 있다는 알림도 없다는 알림도 없이 끝났다. 확인하지 못한 것이다.
+            status = Self.isUnsupportedLocationError(error) ? .unsupportedLocation : .failed
         }
+    }
+
+    /// Sparkle이 앱의 위치 때문에 확인을 거부했는지 알아본다.
+    ///
+    /// - Parameter error: 확인이 끝날 때 Sparkle이 넘긴 오류
+    /// - Returns: 디스크 이미지 안이나 macOS가 옮겨 놓은 임시 위치에서 실행 중이라 거부했으면 true
+    private static func isUnsupportedLocationError(_ error: Error?) -> Bool {
+        guard let error = error as NSError?, error.domain == SUSparkleErrorDomain else {
+            return false
+        }
+        let codes = [SUError.runningFromDiskImageError, SUError.runningTranslocated]
+        return codes.contains { Int($0.rawValue) == error.code }
     }
 
     // MARK: - SPUStandardUserDriverDelegate
