@@ -1004,7 +1004,7 @@ git commit -m "docs: update the plan for automatic updates"
 git commit -m "chore: release 1.3.0"
 ```
 
-- [ ] **Step 4: 태그를 푸시하고 릴리스를 확인한다**
+- [x] **Step 4: 태그를 푸시하고 릴리스를 확인한다**
 
 ```bash
 git push origin main
@@ -1013,6 +1013,8 @@ git push origin v1.3.0
 ```
 
 기대 결과: 워크플로가 성공한다. GitHub 릴리스 `Sidecar Pivot v1.3.0`에 `SidecarPivot-macOS-arm64.dmg`와 `appcast.xml`이 붙는다. 피드 주소 `releases/latest/download/appcast.xml`이 1.3.0을 담은 피드를 돌려준다.
+
+진행 상황 (2027-01-01): 기대 결과와 같다. 워크플로의 피드 생성 단계가 성공했다. 피드는 빌드 번호 34와 v1.3.0의 DMG 주소를 담는다. 릴리스의 DMG는 피드의 EdDSA 서명과 `Info.plist`의 공개 키로 검증된다. 실제 피드를 읽은 검증용 실행 파일은 빌드 번호 29에서 `새 버전 1.3.0 있음`을, 빌드 번호 34에서 `최신 버전입니다`를 보였다. 실제 피드로 새 버전을 설치하는 것은 확인하지 못했다. 다음 릴리스에서 확인한다.
 
 ### 착수 전 항목 (Draft)
 
