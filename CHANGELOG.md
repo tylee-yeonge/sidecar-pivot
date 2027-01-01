@@ -10,6 +10,16 @@
 
 ## [Unreleased]
 
+## [1.3.1] - 2027-01-01
+
+### Changed
+
+- `README.md`의 설치 안내에 macOS가 앱을 처음 열지 않을 때 뜨는 창과 여는 순서를 적었다. 앱을 Applications 폴더에서 실행해야 하는 이유도 적었다.
+
+### Fixed
+
+- DMG 창 안의 앱을 바로 실행하면 설정 창의 "최신 버전 확인"이 이유를 알리지 않고 "확인하지 못했습니다"만 보였다. 이때 앱은 읽기 전용 위치에서 실행 중이라 업데이트할 수 없다. 이제 "Applications 폴더에서 실행하세요"를 보인다.
+
 ## [1.3.0] - 2027-01-01
 
 ### Added
@@ -100,7 +110,8 @@
 - Sidecar 연결이 끊기면 세로 모드가 꺼진다. 다시 연결해도 자동으로 켜지지 않는다.
 - 커서 속도 보정은 펜 태블릿처럼 절대 좌표를 쓰는 입력 장치에서 확인하지 않았다.
 
-[Unreleased]: https://github.com/tylee-yeonge/sidecar-pivot/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/tylee-yeonge/sidecar-pivot/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.3.1
 [1.3.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.3.0
 [1.2.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.2.0
 [1.1.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.1.0
