@@ -62,10 +62,49 @@ jobs:
       - name: Test
         run: swift test
 
-      # 실행기에는 서명 인증서가 없으므로 빌드 스크립트가 ad-hoc 서명한다.
-      # 이 DMG는 처음 열 때 macOS의 경고가 뜬다.
+      # 릴리스용 서명 인증서를 임시 키체인에 넣는다.
+      # 같은 인증서로 서명한 앱은 버전이 바뀌어도 macOS가 같은 앱으로 보므로 화면 기록 권한이 유지된다.
+      # 비밀값이 없으면 빌드 스크립트가 ad-hoc 서명한다. 그런 빌드는 릴리스에 올리지 않는다.
+      - name: Import the signing certificate
+        env:
+          SIGNING_CERTIFICATE_P12_BASE64: ${{ secrets.SIGNING_CERTIFICATE_P12_BASE64 }}
+          SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_CERTIFICATE_P12_BASE64" ]; then
+            if [ -n "$TAG" ]; then
+              echo "::error::signing certificate secrets are missing; refusing to release an ad-hoc signed build"
+              exit 1
+            fi
+            echo "::warning::signing certificate secrets are missing; this build is ad-hoc signed"
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 16)"
+          printf '%s' "$SIGNING_CERTIFICATE_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/signing.p12" -k "$KEYCHAIN" -P "$SIGNING_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          # 이 설정이 없으면 codesign이 키를 쓸 때 허락을 묻는 창을 띄우고 멈춘다.
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          # 빌드 스크립트가 인증서를 찾을 수 있게 검색 목록의 맨 앞에 넣는다.
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/signing.p12"
+
+      # 이 DMG는 Apple의 공증을 받지 않았다. 내려받은 사람이 처음 열 때 macOS의 경고가 뜬다.
       - name: Build DMG
         run: scripts/make-dmg.sh
+
+      # 릴리스에 올리는 앱은 인증서로 서명돼 있어야 한다. ad-hoc 서명이면 요구 조건이 코드 해시로 나온다.
+      - name: Verify the signature
+        run: |
+          codesign --verify --deep --strict build/SidecarPivot.app
+          REQUIREMENT="$(codesign -d -r- build/SidecarPivot.app 2>&1)"
+          echo "$REQUIREMENT"
+          if [ -n "$TAG" ] && ! echo "$REQUIREMENT" | grep -q "certificate leaf"; then
+            echo "::error::the app is not signed with the project certificate"
+            exit 1
+          fi
 
       # 릴리스에 첨부하지 않는 실행에서도 결과물을 내려받아 확인할 수 있게 한다.
       - name: Upload build artifact
