@@ -10,6 +10,29 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2027-01-01
+
+### Added
+
+- 앱 아이콘. 가로였던 자리를 점선으로 남기고, 세로로 세운 태블릿과 회전 화살표를 선으로 그렸다. 원본은 `scripts/make-icon.swift`가 그리고, 빌드 스크립트가 앱 번들에 넣는다.
+- MIT 라이선스. `LICENSE` 파일을 추가했다.
+- 메뉴의 "설정…" 항목. 설정 창을 연다.
+- 메뉴의 "Sidecar Pivot 정보" 항목. 정보 창이 버전, 빌드 번호, 개발자 이메일, GitHub 주소, 저작권을 보인다.
+- 빌드 번호. 빌드 스크립트가 커밋 수를 앱 번들의 `CFBundleVersion`에 넣는다.
+
+### Changed
+
+- `README.md`의 구성을 바꿨다. 머리말에 아이콘과 내려받기 배지를 둔다. 기본 Sidecar와의 비교 표와 주요 기능을 앞에 둔다.
+- 커서 속도 슬라이더는 자동일 때도 켜져 있다. 슬라이더를 움직이면 자동이 꺼지고 직접 정한 배율을 쓴다. 슬라이더의 눈금을 없앴다. 꺼진 슬라이더는 흰 바탕에서 거의 보이지 않았다.
+- 앱은 실행할 때 창을 띄우지 않고 메뉴바에서 기다린다. 설정 창은 메뉴의 "설정…"을 누르거나 실행 중인 앱을 다시 실행하면 뜬다.
+- 제어 창의 이름을 설정 창으로 바꿨다. 창 제목은 "Sidecar Pivot 설정"이다. 버전은 정보 창에서 본다.
+- 앱의 언어를 한국어로 선언했다(`CFBundleDevelopmentRegion`). macOS가 그리는 글자가 한국어로 나온다. 정보 창의 버전 줄이 그 예다.
+- 이전 상태를 되살리지 못해도 창을 띄우지 않는다. Sidecar가 연결되지 않은 경우가 아니면 오류 창으로 이유를 알린다.
+
+### Removed
+
+- 메뉴의 "세로 모드"와 "회전 방향" 항목. 이 둘은 설정 창에서 바꾼다. 메뉴는 "설정…", "Sidecar Pivot 정보", "종료"만 담는다.
+
 ## [1.1.0] - 2027-01-01
 
 ### Added
@@ -57,6 +80,7 @@
 - Sidecar 연결이 끊기면 세로 모드가 꺼진다. 다시 연결해도 자동으로 켜지지 않는다.
 - 커서 속도 보정은 펜 태블릿처럼 절대 좌표를 쓰는 입력 장치에서 확인하지 않았다.
 
-[Unreleased]: https://github.com/tylee-yeonge/sidecar-pivot/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/tylee-yeonge/sidecar-pivot/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.2.0
 [1.1.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.1.0
 [1.0.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.0.0
