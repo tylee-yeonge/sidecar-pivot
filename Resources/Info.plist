@@ -4,6 +4,8 @@
 <dict>
     <key>CFBundleExecutable</key>
     <string>SidecarPivot</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>io.github.tylee-yeonge.sidecar-pivot</string>
     <key>CFBundleName</key>
