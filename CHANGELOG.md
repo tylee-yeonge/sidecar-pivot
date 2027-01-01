@@ -10,6 +10,21 @@
 
 ## [Unreleased]
 
+## [1.4.0] - 2027-01-01
+
+### Added
+
+- 커서 높이 맞춤. 커서가 메인 화면과 세로 화면 사이를 넘을 때 높이를 실제 위치에 맞게 옮긴다. macOS는 화면을 포인트 수로 이어 붙여서, 포인트가 촘촘한 아이패드로 넘을 때 높이가 어긋났다. 세로 화면의 변 가운데 메인 화면과 닿지 않은 곳에서도 메인 화면 쪽으로 밀면 넘어간다. 두 화면이 좌우로 붙어 있을 때 동작한다.
+- 설정 창의 "모니터와 커서 높이 맞춤" 체크박스와 "위치 맞추기…" 버튼. 버튼을 누르면 두 화면에 같은 번호의 가로선이 두 개씩 뜬다. 모니터의 선을 끌어 아이패드의 선과 일직선으로 맞추면, 앱이 아이패드의 위치와 모니터의 실제 높이를 계산해 저장한다. 맞추는 화면에서 Return은 "완료", Esc는 "취소"다. 맞춘 적이 없으면 두 화면의 아래쪽 끝이 맞는다고 보고 계산한다.
+
+### Changed
+
+- 세로 화면과 원래의 Sidecar 화면 사이에 보이지 않는 완충 화면을 끼웠다. 이전에는 세로 화면의 구석으로 커서를 밀면 커서가 Sidecar 화면으로 넘어가 아이패드의 다른 구석에서 깜빡였다. 이제 커서는 완충 화면에 들어갔다가 돌아온다. 세로 모드가 켜져 있는 동안 디스플레이 목록에 `Sidecar Pivot Buffer` 화면이 보인다.
+
+### Fixed
+
+- 시스템 설정에서 화면 배치를 바꾸면 앱이 배치를 다시 맞추지 않았다. 이제 완충 화면과 Sidecar 화면을 세로 화면의 모서리로 다시 옮긴다.
+
 ## [1.3.1] - 2027-01-01
 
 ### Changed
@@ -110,7 +125,8 @@
 - Sidecar 연결이 끊기면 세로 모드가 꺼진다. 다시 연결해도 자동으로 켜지지 않는다.
 - 커서 속도 보정은 펜 태블릿처럼 절대 좌표를 쓰는 입력 장치에서 확인하지 않았다.
 
-[Unreleased]: https://github.com/tylee-yeonge/sidecar-pivot/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/tylee-yeonge/sidecar-pivot/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.4.0
 [1.3.1]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.3.1
 [1.3.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.3.0
 [1.2.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.2.0
