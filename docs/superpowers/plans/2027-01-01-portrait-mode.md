@@ -52,6 +52,11 @@ flowchart LR
 | 12 | 조작 경로 | 메뉴바 메뉴에 더해 제어 창을 둔다. 제어 창은 앱을 실행하거나 다시 실행하면 커서가 있는 화면에 뜬다 | 메뉴바가 좁은 화면에서는 macOS가 메뉴바 아이콘을 화면 밖 좌표에 둔다. 세로 화면의 메뉴바는 폭이 1011포인트다 |
 | 13 | 회전 방향 | 시계 방향 90도와 반시계 방향 90도 중에서 고른다. 기본값은 시계 방향이다 | 아이패드를 세우는 방향은 거치 방식에 따라 다르다 |
 | 14 | 커서 속도 보정 | 커서 위치를 1/120초마다 읽는다. 세로 화면 안에서 움직였으면 그 거리의 (배율 - 1)배만큼 커서를 더 보낸다 | macOS는 모든 화면에서 커서를 같은 포인트 수만큼 움직인다. 아이패드는 같은 길이 안에 포인트가 더 촘촘해서 커서가 느리게 보인다. 위치를 읽고 쓰는 방식은 권한이 필요 없다 |
+| 15 | 이전 상태 복원 | 사용자가 스위치나 메뉴로 켜고 끈 결과만 저장한다. 실행할 때 마지막 상태가 켜짐이면 세로 모드를 켠다. 제어 창의 체크박스로 끌 수 있고 기본값은 켜짐이다 | Sidecar 연결이 끊겨 저절로 꺼진 경우까지 저장하면 다음 실행에서 꺼진 채로 시작한다. 실행하자마자 화면 배치가 바뀌는 동작이라 끌 수단을 둔다 |
+| 16 | 커서 좌표 | 보정은 정수 좌표로만 커서를 옮긴다. 버린 소수 부분은 다음 이동에 더한다 | macOS는 프로그램이 옮긴 커서를 정수 좌표에 놓는다. (2220.3, 598.7)로 옮기면 (2220, 598)에 놓인다. 소수점 좌표로 옮기면 그 차이가 사용자의 이동으로 잡혀 커서가 저절로 흘러간다 |
+| 17 | 커서 속도 자동 맞춤 | 이동 배율을 (아이패드의 포인트 밀도) / (메인 화면의 포인트 밀도)로 계산한다. 아이패드의 밀도는 264ppi 패널과 2배 배율에서 나온 상수 5.197포인트/mm를 쓴다. 메인 화면이 미러링 묶음이면 가장 촘촘한 화면을 기준으로 삼는다 | Sidecar 화면이 보고하는 물리 크기는 실제 패널보다 약 17% 크다. 미러링 묶음에서는 물리 크기가 가장 작은 화면이 실제로 보는 화면일 가능성이 높다 |
+| 18 | 배포 | 태그 `vX.Y.Z`를 푸시하면 GitHub Actions가 DMG를 만들어 GitHub 릴리스에 올린다. 실행기에서는 ad-hoc 서명한다 | 공개 저장소는 GitHub Actions를 무료로 쓴다. 자체 서명 인증서의 개인 키는 이 저장소 밖에 있다 |
+| 19 | 커서 이동 뒤의 입력 멈춤 | 보정을 준비할 때 이벤트 소스의 입력 억제 시간을 0으로 맞춘다 | macOS는 프로그램이 커서를 옮기면 그 뒤 0.25초 동안 마우스 입력을 무시한다. 이 멈춤이 남으면 커서가 한 번 움직일 때마다 250밀리초씩 선다. `CGAssociateMouseAndMouseCursorPosition`은 앱이 맨 앞에 나와 있을 때만 이 멈춤을 없앤다 |
 
 ## 0.1 이 계획이 보장하지 않는 것
 
@@ -59,11 +64,14 @@ flowchart LR
 - 지연을 측정하지 않았다. 쓸 만한 수준인지는 사용자가 판단한다.
 - Phase 1은 아이패드의 터치와 펜슬 입력을 세로 화면으로 전달하지 않는다.
 - 서명 인증서가 없는 환경에서는 ad-hoc 서명한다. 이때는 다시 빌드하면 화면 기록 권한을 다시 허용해야 한다.
-- 자체 서명 인증서로 서명한 빌드가 화면 기록 권한을 이어받는지는 확인하지 못했다.
+- 자체 서명 인증서로 서명할 때 macOS가 키 사용을 묻는 창을 띄울 수 있다. 빌드는 그 결정을 기다린다.
 - 앱은 세로 모드를 켜기 전에 Sidecar 화면에 있던 창을 옮기지 않는다. 그 창은 출력 창 뒤에 남는다.
 - 활성 디스플레이가 3개 이상이면 모서리 배치가 다른 화면과 겹칠 수 있다. 이때는 macOS가 좌표를 고친다.
 - DRM 영상은 캡처되지 않을 수 있다. 확인하지 못했다.
-- 커서 속도 보정은 실제 마우스로 움직일 때의 체감을 확인하지 못했다. 펜 태블릿처럼 절대 좌표를 쓰는 장치에서도 확인하지 못했다.
+- 커서 속도 보정은 펜 태블릿처럼 절대 좌표를 쓰는 장치에서 확인하지 못했다.
+- 커서 속도 자동 맞춤은 화면이 보고하는 물리 크기를 믿는다. 크기를 잘못 보고하는 화면에서는 배율이 맞지 않는다. iPad mini는 패널 밀도가 달라 배율이 약 19% 작게 나온다.
+- GitHub 릴리스의 DMG는 ad-hoc 서명이고 Apple의 공증을 받지 않았다. 내려받은 앱은 macOS가 처음 실행을 막는다. 버전을 올릴 때마다 화면 기록 권한을 다시 허용해야 한다.
+- 릴리스 워크플로는 실제 태그 푸시로 실행해 보지 않았다.
 
 ## Global Constraints
 
@@ -378,11 +386,11 @@ git commit -m "feat: show control window on launch instead of cursor menu"
 
 - [x] **Step 2: 계산과 보정을 구현한다**
 
-`CursorBooster`는 전용 큐에서 1/120초마다 커서 위치를 읽는다. 직전 위치와 현재 위치가 모두 세로 화면 안이면 `boostedPoint`가 돌려준 점으로 커서를 옮긴다. 배율이 1이면 타이머를 돌리지 않는다. 한 번에 300포인트보다 멀리 움직인 경우는 보정하지 않는다.
+`CursorBooster`는 전용 큐에서 1/120초마다 커서 위치를 읽는다. 직전 위치와 현재 위치가 모두 세로 화면 안이면 커서를 더 보낸다. 옮길 위치는 `CursorBoost`가 정한다(Task 2-3). 배율이 1이면 타이머를 돌리지 않는다. 한 번에 300포인트보다 멀리 움직인 경우는 보정하지 않는다.
 
-- [ ] **Step 3: 검증 — 이동 거리를 비교한다**
+- [x] **Step 3: 검증 — 이동 거리를 비교한다**
 
-진행 상황 (2027-01-01): 세로 화면 안에서 커서를 5포인트씩 10번 옮기는 프로그램으로 확인했다. 이동 거리는 보정 없이 50포인트, 2배에서 100포인트, 3배에서 150포인트다. 실제 마우스로 움직일 때의 체감은 확인하지 못했다. 잔여 확인은 V9다.
+진행 상황 (2027-01-01): 세로 화면 안에서 커서를 5포인트씩 10번 옮기는 프로그램으로 확인했다. 이동 거리는 보정 없이 50포인트, 2배에서 100포인트, 3배에서 150포인트다. 실제 마우스에서 커서가 끊기지 않고 움직이는 것은 Task 2-3의 수정이 들어간 빌드에서 사용자가 확인했다.
 
 - [x] **Step 4: Commit**
 
@@ -434,7 +442,7 @@ git tag -a v1.0.0 -m "v1.0.0"
 - [ ] V6: 지연이 쓸 만한 수준이다. 사용자가 판단한다.
 - [ ] V7: 제어 창의 스위치로 세로 모드를 켜고 끌 수 있다. 사용자가 확인한다.
 - [ ] V8: 회전 방향을 바꾸면 화면이 반대로 돈다. 사용자가 확인한다.
-- [ ] V9: 커서 속도 배율을 올리면 세로 화면 위의 커서가 자연스럽게 빨라진다. 사용자가 확인한다.
+- [x] V9: 커서 속도 배율을 올리면 세로 화면 위의 커서가 자연스럽게 빨라진다. 사용자가 확인한다.
 
 ---
 
@@ -476,15 +484,185 @@ codesign -d -r- build/SidecarPivot.app
 
 진행 상황 (2027-01-01): 두 빌드의 요구 조건이 같다. 코드 해시가 다른 별도 실행 파일을 같은 인증서로 서명해도 요구 조건의 인증서 부분이 같다. 서명 단계에서 macOS가 키체인 접근을 묻는 창을 띄울 수 있다. 빌드는 그 결정을 기다린다.
 
-- [ ] **Step 5: 검증 — 권한이 유지되는지 확인한다**
+- [x] **Step 5: 검증 — 권한이 유지되는지 확인한다**
 
-화면 기록 권한을 허용한다. 다시 빌드하고 실행한다. 권한 안내 없이 세로 모드가 켜지면 통과다. 사용자가 확인한다.
+화면 기록 권한을 허용한다. 코드 해시가 다른 빌드를 같은 인증서로 서명하고 실행한다. 권한 안내 없이 세로 모드가 켜지면 통과다.
+
+진행 상황 (2027-01-01): 번들의 빌드 번호를 바꿔 코드 해시가 다른 빌드를 만들었다. 이 빌드를 실행하니 권한 안내 없이 캡처가 시작됐다.
 
 - [x] **Step 6: Commit**
 
 ```bash
 git add scripts CHANGELOG.md docs
 git commit -m "build: sign with a self-signed certificate when available"
+```
+
+### Task 2-2: 이전 상태 복원
+
+**Files:**
+- Create: `Sources/PivotCore/LaunchPolicy.swift`
+- Create: `Tests/PivotCoreTests/LaunchPolicyTests.swift`
+- Modify: `Sources/SidecarPivot/AppDelegate.swift`
+- Modify: `Sources/SidecarPivot/ControlPanel.swift`
+- Modify: `CHANGELOG.md`
+
+**Interfaces:**
+- `LaunchPolicy.action(enableRequested:restoreOnLaunch:wasEnabled:) -> LaunchAction` (`startRequested`, `startRestored`, `showControlPanel`)
+- `UserDefaults` 키 `pivotEnabled`는 사용자가 마지막으로 정한 켜짐 여부다. 기본값은 false다.
+- `UserDefaults` 키 `restoreOnLaunch`는 실행할 때 이전 상태로 시작할지 여부다. 기본값은 true다.
+
+- [x] **Step 1: 실패하는 테스트를 쓴다**
+
+| 실행 인자 `--enable` | 복원 설정 | 마지막 상태 | 기대 결과 |
+|---|---|---|---|
+| 있음 | 꺼짐 | 꺼짐 | `startRequested` |
+| 없음 | 켜짐 | 켜짐 | `startRestored` |
+| 없음 | 켜짐 | 꺼짐 | `showControlPanel` |
+| 없음 | 꺼짐 | 켜짐 | `showControlPanel` |
+
+- [x] **Step 2: 판단 규칙과 저장을 구현한다**
+
+앱은 스위치나 메뉴로 세로 모드를 전환한 뒤에만 `pivotEnabled`를 저장한다. Sidecar 연결이 끊겨 꺼진 경우, 실행 인자로 켠 경우, 앱을 종료한 경우에는 저장하지 않는다. 복원 중에 Sidecar가 없으면 오류 창 없이 제어 창을 띄운다. 복원이 다른 이유로 실패하면 오류 창을 띄운 뒤 제어 창을 띄운다. 복원이 실패해도 저장된 상태는 바꾸지 않는다.
+
+- [x] **Step 3: 검증 — 테스트를 통과시킨다**
+
+진행 상황 (2027-01-01): 테스트 23개가 통과한다.
+
+- [x] **Step 4: 검증 — 실행 동작을 확인한다**
+
+| 저장된 상태 | 기대 결과 |
+|---|---|
+| 없음 | 제어 창이 뜬다. 세로 모드는 켜지지 않는다 |
+| 마지막 상태 켜짐, 복원 설정 꺼짐 | 제어 창이 뜬다. 세로 모드는 켜지지 않는다 |
+| 마지막 상태 켜짐, 복원 설정 켜짐 | 제어 창 없이 세로 모드가 켜진다. 로그에 `restoring previous state`가 남는다 |
+
+진행 상황 (2027-01-01): 세 경우 모두 기대 결과와 같다. 셋째 경우는 세로 모드를 켠 뒤 앱을 두 번 다시 실행해 확인했다. 두 번 모두 로그에 `restoring previous state`가 남고 2초 안에 캡처가 시작됐다. 제어 창은 뜨지 않았다.
+
+- [x] **Step 5: Commit**
+
+```bash
+git commit -m "feat: restore the previous portrait mode state on launch"
+```
+
+### Task 2-3: 커서가 밀려나고 끊기는 문제 수정
+
+**Files:**
+- Modify: `Sources/PivotCore/CursorGain.swift`
+- Create: `Tests/PivotCoreTests/CursorBoostTests.swift`
+- Modify: `Sources/SidecarPivot/CursorBooster.swift`
+
+**Interfaces:** `CursorBoost.step(current:gain:virtual:others:) -> CGPoint?`. 직전 위치와 아직 보내지 못한 이동량을 기억하는 값 타입이다.
+
+- [x] **Step 1: 재현 테스트를 쓴다**
+
+| 테스트 | 입력 | 기대 결과 |
+|---|---|---|
+| 정수 좌표 | (2400, 900)에서 (2400.3, 900.7), 배율 2 | (2401, 901) |
+| 저절로 흐르지 않음 | 보정 뒤 같은 정수 좌표를 20번 다시 읽음 | 매번 nil |
+| 총 이동 거리 | 0.3포인트씩 100번 이동, 배율 2 | 60포인트, 오차 1포인트 이내 |
+| 화면 끝 | (2925.2, 1640.2)에서 (2930.4, 1646.4), 배율 3 | (2930, 1646) |
+
+- [x] **Step 2: `CursorBoost`를 구현한다**
+
+`step`은 `boostedPoint`가 돌려준 좌표에 넘겨 둔 이동량을 더하고 반올림한다. 반올림한 좌표가 어느 화면에도 없으면 세로 화면 안쪽으로 끌어온다. 반올림으로 버린 양은 다음 호출로 넘긴다. 세로 화면 밖으로 나가거나 순간 이동이면 넘겨 둔 양을 버린다.
+
+- [x] **Step 3: 커서를 옮긴 뒤의 입력 멈춤을 없앤다**
+
+macOS는 프로그램이 커서를 옮기면 그 뒤 0.25초 동안 마우스 입력을 무시한다. `CursorBooster`는 만들어질 때 이벤트 소스 두 상태(`hidSystemState`, `combinedSessionState`)의 입력 억제 시간을 0으로 맞춘다. 같은 설정의 옛 전역 함수 `CGSetLocalEventsSuppressionInterval`도 이름으로 찾아 0으로 부른다. `CGAssociateMouseAndMouseCursorPosition`은 앱이 맨 앞에 나와 있을 때만 이 멈춤을 없애므로, 메뉴바 앱에서는 그것만으로 부족하다.
+
+- [x] **Step 4: 검증 — 테스트를 통과시키고 실제 마우스로 확인한다**
+
+진행 상황 (2027-01-01): 테스트가 통과한다. 프로그램으로 커서를 움직인 시험에서는 커서가 세로 화면 안으로 들어가 머문다. Step 3을 넣기 전의 빌드를 찍은 화면 녹화(17초)에서는 커서가 한 번 움직인 뒤 250밀리초 멈추는 구간이 44번 나왔다. Step 3을 넣은 빌드에서는 커서가 끊기지 않고 움직인다. 사용자가 확인했다.
+
+- [x] **Step 5: Commit**
+
+```bash
+git commit -m "fix: stop the cursor from drifting and stalling on the portrait display"
+```
+
+---
+
+### Task 2-4: 커서 속도 자동 맞춤
+
+**Files:**
+- Modify: `Sources/PivotCore/CursorGain.swift`
+- Modify: `Tests/PivotCoreTests/CursorGainTests.swift`
+- Modify: `Sources/SidecarPivot/DisplayControl.swift`
+- Modify: `Sources/SidecarPivot/VirtualDisplay.swift`
+- Modify: `Sources/SidecarPivot/AppDelegate.swift`
+- Modify: `Sources/SidecarPivot/ControlPanel.swift`
+
+**Interfaces:**
+- `PivotGeometry.automaticCursorGain(referencePointsPerMillimeter:) -> CGFloat`
+- `DisplayControl.mainPointsPerMillimeter() -> CGFloat`
+- `UserDefaults` 키 `cursorGainAutomatic`. 기본값은 true다.
+
+- [x] **Step 1: 실패하는 테스트를 쓴다**
+
+| 메인 화면의 밀도(포인트/mm) | 기대 배율 |
+|---|---|
+| 2.8 | 1.856 |
+| 0 (크기를 모름) | 1 |
+| 10 | 1 |
+| 0.5 | 4 |
+
+- [x] **Step 2: 계산과 화면 밀도 읽기를 구현한다**
+
+`mainPointsPerMillimeter`는 메인 화면과 그 화면을 미러링하는 화면 가운데 가장 큰 밀도를 돌려준다. 메인 화면이 Sidecar 화면이거나 이 앱의 가상 디스플레이면 0을 돌려준다. 앱은 화면 구성이 바뀔 때마다 배율을 다시 계산한다.
+
+- [x] **Step 3: 제어 창에 "자동" 체크박스를 둔다**
+
+자동일 때는 슬라이더를 끄고, 계산된 배율을 슬라이더 옆에 보인다.
+
+- [ ] **Step 4: 검증 — 테스트를 통과시키고 체감을 확인한다**
+
+진행 상황 (2027-01-01): 테스트가 통과한다. 예시 구성(메인 화면 2.8포인트/mm)에서 배율은 1.86이다. 사용자는 이 배율에서 커서가 끊기지 않고 잘 움직인다고 확인했다. 두 화면의 속도가 같게 느껴지는지는 따로 확인받지 않았다.
+
+- [x] **Step 5: Commit**
+
+```bash
+git commit -m "feat: match cursor speed to the main display automatically"
+```
+
+---
+
+### Task 2-5: DMG와 GitHub 릴리스
+
+**Files:**
+- Create: `scripts/make-dmg.sh`
+- Create: `scripts/release-notes.sh`
+- Create: `.github/workflows/release.yml`
+- Modify: `CHANGELOG.md`
+
+**Interfaces:** 태그 이름은 `v<버전>`이다. DMG 파일 이름은 `SidecarPivot-<버전>.dmg`다.
+
+- [x] **Step 1: DMG 스크립트를 쓴다**
+
+스크립트는 앱을 빌드하고, 앱과 Applications 폴더 바로가기를 임시 폴더에 모아 압축된 읽기 전용 이미지를 만든다. 버전은 번들의 `Info.plist`에서 읽는다.
+
+- [x] **Step 2: 릴리스 노트 스크립트를 쓴다**
+
+스크립트는 `CHANGELOG.md`에서 주어진 버전의 항목을 뽑고 설치 방법을 덧붙인다. 항목이 없으면 실패한다.
+
+- [x] **Step 3: 워크플로를 쓴다**
+
+워크플로는 `v*` 태그 푸시에 실행된다. 순서는 체크아웃, 태그와 `Info.plist` 버전 비교, 테스트, DMG 생성, 릴리스 노트 추출, `gh release create`다. 태그와 버전이 다르면 멈춘다.
+
+- [x] **Step 4: 검증 — DMG를 만들어 내용을 확인한다**
+
+```bash
+scripts/make-dmg.sh
+hdiutil verify build/SidecarPivot-*.dmg
+```
+
+진행 상황 (2027-01-01): 체크섬이 유효하다. 이미지 안에 앱과 Applications 폴더 바로가기가 있다. 이미지 안의 앱은 서명이 유효하고 `build/`의 앱과 실행 파일이 같다. 릴리스 노트 스크립트는 1.0.0 항목을 뽑고, 없는 버전에서는 실패한다.
+
+- [ ] **Step 5: 검증 — 태그를 푸시해 릴리스가 생기는지 확인한다**
+
+- [x] **Step 6: Commit**
+
+```bash
+git commit -m "ci: build a disk image and publish a GitHub release on tag push"
 ```
 
 ### 착수 전 항목 (Draft)
@@ -497,7 +675,7 @@ Phase 1 검증 V5-V9를 통과하면 세부화한다.
 
 ## Self-Review
 
-**Spec coverage:** spec이 없다. §0의 결정 14개는 Task 1-1(결정 1, 10, 11), Task 1-2(결정 5, 9), Task 1-3(결정 3, 6), Task 1-4(결정 4), Task 1-5(결정 7, 8), Task 1-7(결정 13), Task 1-8(결정 12), Task 1-9(결정 14)에 대응한다. 결정 2는 구현이 없다.
+**Spec coverage:** spec이 없다. §0의 결정 19개는 Task 1-1(결정 1, 11), Task 1-2(결정 5, 9), Task 1-3(결정 3, 6), Task 1-4(결정 4), Task 1-5(결정 7, 8), Task 1-7(결정 13), Task 1-8(결정 12), Task 1-9(결정 14), Task 2-1(결정 10), Task 2-2(결정 15), Task 2-3(결정 16, 19), Task 2-4(결정 17), Task 2-5(결정 18)에 대응한다. 결정 2는 구현이 없다.
 
 **Placeholder scan:** TBD와 TODO가 없다. 미완 항목은 체크박스로 추적한다.
 
