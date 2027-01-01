@@ -7,6 +7,16 @@
 - 버전 번호의 원본은 `Resources/Info.plist`의 `CFBundleShortVersionString`이다.
 - 릴리스할 때는 `Info.plist`의 버전, 이 파일의 항목, git 태그 `vX.Y.Z`를 함께 올린다.
 
+## [Unreleased]
+
+### Added
+
+- 인증서 생성 스크립트 `scripts/create-signing-cert.sh`. 로그인 키체인에 자체 서명 코드 서명 인증서 `Sidecar Pivot Local Signing`을 만든다. 인증서가 이미 있으면 아무것도 하지 않는다.
+
+### Changed
+
+- 빌드 스크립트는 자체 서명 인증서가 있으면 그 인증서로 서명한다. 이때 서명의 요구 조건은 번들 식별자와 인증서로 정해지고, 다시 빌드해도 바뀌지 않는다. 인증서가 없으면 ad-hoc 서명한다.
+
 ## [1.0.0] - 2027-01-01
 
 ### Added
@@ -32,4 +42,5 @@
 - Sidecar 연결이 끊기면 세로 모드가 꺼진다. 다시 연결해도 자동으로 켜지지 않는다.
 - 커서 속도 보정은 펜 태블릿처럼 절대 좌표를 쓰는 입력 장치에서 확인하지 않았다.
 
+[Unreleased]: https://github.com/tylee-yeonge/sidecar-pivot/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.0.0
