@@ -30,6 +30,36 @@ enum DisplayControl {
         }
     }
 
+    /// 메인 화면 1mm 안에 들어가는 포인트 수를 돌려준다.
+    ///
+    /// 메인 화면이 미러링 묶음이면 묶음 안에서 가장 촘촘한 화면의 값을 쓴다.
+    /// 물리 크기가 가장 작은 화면이 실제로 보는 화면일 가능성이 높고, 배율이 과하게 커지지 않는다.
+    ///
+    /// - Returns: 포인트 밀도. 화면이 물리 크기를 보고하지 않거나,
+    ///   메인 화면이 Sidecar 화면 또는 이 앱의 가상 디스플레이면 0
+    static func mainPointsPerMillimeter() -> CGFloat {
+        let main = CGMainDisplayID()
+        let vendor = CGDisplayVendorNumber(main)
+        // 아이패드 쪽 화면이 메인이면 비교할 기준 화면이 없다.
+        if vendor == VirtualDisplay.vendorID
+            || SidecarIdentity.matches(vendor: vendor, model: CGDisplayModelNumber(main))
+        {
+            return 0
+        }
+        // 미러링으로 묶인 화면은 활성 목록에 없으므로 온라인 목록에서 찾는다.
+        var count: UInt32 = 0
+        CGGetOnlineDisplayList(0, nil, &count)
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        CGGetOnlineDisplayList(count, &ids, &count)
+        let densities = ids.prefix(Int(count))
+            .filter { $0 == main || CGDisplayMirrorsDisplay($0) == main }
+            .compactMap { id -> CGFloat? in
+                let width = CGDisplayScreenSize(id).width
+                return width > 0 ? CGDisplayBounds(id).width / width : nil
+            }
+        return densities.max() ?? 0
+    }
+
     /// 여러 화면의 원점을 한 번의 설정 트랜잭션으로 바꾼다.
     ///
     /// 변경은 이 앱이 실행되는 동안만 유지된다. 앱이 끝나면 macOS가 이전 배치로 되돌린다.

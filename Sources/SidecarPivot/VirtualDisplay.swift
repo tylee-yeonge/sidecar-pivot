@@ -10,7 +10,7 @@ final class VirtualDisplay {
     /// 시스템 설정에 보이는 화면 이름
     private static let displayName = "Sidecar Pivot"
     /// 제조사 번호. ASCII로 "SP"다. 값이 같으면 macOS가 화면별 설정을 기억한다.
-    private static let vendorID: UInt32 = 0x5350
+    static let vendorID: UInt32 = 0x5350
     /// 제품 번호. ASCII로 "PV"다.
     private static let productID: UInt32 = 0x5056
     /// 일련번호

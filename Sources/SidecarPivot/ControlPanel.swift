@@ -27,6 +27,8 @@ final class ControlPanel: NSObject {
     var onSelectDirection: ((RotationDirection) -> Void)?
     /// 커서 속도 슬라이더를 움직이면 불린다. 인자는 새 이동 배율이다.
     var onChangeCursorGain: ((Double) -> Void)?
+    /// 커서 속도의 "자동" 체크박스를 누르면 불린다. 인자는 새 설정값이다.
+    var onChangeCursorGainAutomatic: ((Bool) -> Void)?
     /// 이전 상태 복원 체크박스를 누르면 불린다. 인자는 새 설정값이다.
     var onChangeRestoreOnLaunch: ((Bool) -> Void)?
 
@@ -40,6 +42,8 @@ final class ControlPanel: NSObject {
     private let gainSlider = NSSlider(value: 1, minValue: 1, maxValue: 4, target: nil, action: nil)
     /// 슬라이더 옆에 현재 배율을 보이는 글자
     private let gainLabel = NSTextField(labelWithString: "")
+    /// 커서 이동 배율을 화면 크기에 맞춰 자동으로 정할지 고르는 체크박스
+    private let autoGainCheckbox = NSButton(checkboxWithTitle: "자동", target: nil, action: nil)
     /// 실행할 때 세로 모드의 이전 상태를 되살릴지 고르는 체크박스
     private let restoreCheckbox = NSButton(
         checkboxWithTitle: "실행할 때 이전 상태로 시작",
@@ -81,7 +85,9 @@ final class ControlPanel: NSObject {
         gainSlider.widthAnchor.constraint(equalToConstant: 180).isActive = true
         // 배율 글자의 폭을 고정한다. 값이 바뀔 때 창 안의 배치가 흔들리지 않는다.
         gainLabel.widthAnchor.constraint(equalToConstant: 52).isActive = true
-        let gainRow = NSStackView(views: [gainSlider, gainLabel])
+        autoGainCheckbox.target = self
+        autoGainCheckbox.action = #selector(autoGainChanged)
+        let gainRow = NSStackView(views: [gainSlider, gainLabel, autoGainCheckbox])
         gainRow.spacing = 8
         restoreCheckbox.target = self
         restoreCheckbox.action = #selector(restoreChanged)
@@ -143,13 +149,15 @@ final class ControlPanel: NSObject {
     ///   - isRunning: 세로 모드가 켜져 있는지 여부
     ///   - isBusy: 켜거나 끄는 작업이 진행 중인지 여부
     ///   - direction: 현재 회전 방향
-    ///   - cursorGain: 세로 화면의 커서 이동 배율
+    ///   - cursorGain: 지금 적용 중인 세로 화면의 커서 이동 배율
+    ///   - isCursorGainAutomatic: 배율을 화면 크기에 맞춰 자동으로 정하는지 여부
     ///   - restoreOnLaunch: 실행할 때 이전 상태로 시작할지 여부
     func update(
         isRunning: Bool,
         isBusy: Bool,
         direction: RotationDirection,
         cursorGain: Double,
+        isCursorGainAutomatic: Bool,
         restoreOnLaunch: Bool
     ) {
         pivotSwitch.isEnabled = !isBusy
@@ -159,13 +167,21 @@ final class ControlPanel: NSObject {
         }
         directionControl.selectedSegment = RotationDirection.allCases.firstIndex(of: direction) ?? 0
         gainSlider.doubleValue = cursorGain
+        // 자동일 때는 슬라이더로 값을 바꿀 수 없다. 계산된 배율은 옆의 글자로 보인다.
+        gainSlider.isEnabled = !isCursorGainAutomatic
         gainLabel.stringValue = String(format: "%.2f배", cursorGain)
+        autoGainCheckbox.state = isCursorGainAutomatic ? .on : .off
         restoreCheckbox.state = restoreOnLaunch ? .on : .off
     }
 
     /// 세로 모드 스위치를 누르면 불린다.
     @objc private func pivotSwitchChanged() {
         onTogglePivot?()
+    }
+
+    /// 커서 속도의 "자동" 체크박스를 누르면 불린다.
+    @objc private func autoGainChanged() {
+        onChangeCursorGainAutomatic?(autoGainCheckbox.state == .on)
     }
 
     /// 이전 상태 복원 체크박스를 누르면 불린다.

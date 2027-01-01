@@ -55,3 +55,23 @@ func boostedPointStopsAtVirtualDisplayEdge() {
     let target = boosted(from: CGPoint(x: 2915, y: 1630), to: CGPoint(x: 2925, y: 1640), gain: 3)
     #expect(target == CGPoint(x: 2930, y: 1646))
 }
+
+@Test("자동 배율은 아이패드와 메인 화면의 포인트 밀도의 비다")
+func automaticGainIsDensityRatio() {
+    // 메인 화면 1mm에 2.8포인트가 들어가면 배율은 5.197 / 2.8 = 1.856이다.
+    let gain = PivotGeometry.automaticCursorGain(referencePointsPerMillimeter: 2.8)
+    #expect(abs(gain - 1.856) < 0.001)
+}
+
+@Test("메인 화면의 크기를 모르면 자동 배율은 1이다")
+func automaticGainIsOneWithoutReferenceSize() {
+    #expect(PivotGeometry.automaticCursorGain(referencePointsPerMillimeter: 0) == 1)
+}
+
+@Test("자동 배율은 1보다 작아지지 않고 4보다 커지지 않는다")
+func automaticGainStaysInRange() {
+    // 메인 화면이 아이패드보다 촘촘하면 1이다.
+    #expect(PivotGeometry.automaticCursorGain(referencePointsPerMillimeter: 10) == 1)
+    // 메인 화면이 아주 성기면 4에서 멈춘다.
+    #expect(PivotGeometry.automaticCursorGain(referencePointsPerMillimeter: 0.5) == 4)
+}

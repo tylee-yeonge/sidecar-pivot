@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let directionKey = "rotationDirection"
     /// 세로 화면의 커서 이동 배율을 저장하는 `UserDefaults` 키
     private static let cursorGainKey = "cursorGain"
+    /// 커서 이동 배율을 자동으로 정할지 여부를 저장하는 `UserDefaults` 키
+    private static let cursorGainAutomaticKey = "cursorGainAutomatic"
     /// 실행할 때 이전 상태로 시작할지 여부를 저장하는 `UserDefaults` 키
     private static let restoreOnLaunchKey = "restoreOnLaunch"
     /// 사용자가 마지막으로 정한 세로 모드의 켜짐 여부를 저장하는 `UserDefaults` 키
@@ -50,6 +52,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cursorGain: Double {
         get { max(1, UserDefaults.standard.double(forKey: Self.cursorGainKey)) }
         set { UserDefaults.standard.set(newValue, forKey: Self.cursorGainKey) }
+    }
+
+    /// 커서 이동 배율을 화면 크기에 맞춰 자동으로 정할지 여부. 저장된 값이 없으면 true다.
+    private var isCursorGainAutomatic: Bool {
+        get { UserDefaults.standard.object(forKey: Self.cursorGainAutomaticKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: Self.cursorGainAutomaticKey) }
+    }
+
+    /// 지금 적용할 커서 이동 배율.
+    ///
+    /// 자동이면 메인 화면과 아이패드의 포인트 밀도로 계산한다. 아니면 슬라이더로 정한 값을 쓴다.
+    private var effectiveCursorGain: Double {
+        guard isCursorGainAutomatic else {
+            return cursorGain
+        }
+        return Double(
+            PivotGeometry.automaticCursorGain(
+                referencePointsPerMillimeter: DisplayControl.mainPointsPerMillimeter()
+            )
+        )
     }
 
     /// 실행할 때 이전 상태로 시작할지 여부. 저장된 값이 없으면 true다.
@@ -99,6 +121,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         controlPanel.onChangeCursorGain = { [weak self] gain in
             self?.applyCursorGain(gain)
+        }
+        controlPanel.onChangeCursorGainAutomatic = { [weak self] isOn in
+            self?.applyCursorGainAutomatic(isOn)
         }
         controlPanel.onChangeRestoreOnLaunch = { [weak self] isOn in
             self?.restoreOnLaunch = isOn
@@ -178,7 +203,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 do {
                     try await session.start(
                         direction: direction,
-                        cursorGain: CGFloat(cursorGain),
+                        cursorGain: CGFloat(effectiveCursorGain),
                         // 실행 인자 --no-capture는 캡처 없이 배치와 출력 창만 확인할 때 쓴다.
                         captureEnabled: !CommandLine.arguments.contains("--no-capture")
                     )
@@ -225,12 +250,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         refreshControls()
     }
 
-    /// 커서 이동 배율을 저장하고 실행 중인 세션에 반영한다.
+    /// 슬라이더로 정한 커서 이동 배율을 저장하고 실행 중인 세션에 반영한다.
     ///
     /// - Parameter gain: 새 이동 배율
     private func applyCursorGain(_ gain: Double) {
         cursorGain = gain
-        session.setCursorGain(CGFloat(gain))
+        session.setCursorGain(CGFloat(effectiveCursorGain))
+        refreshControls()
+    }
+
+    /// 커서 이동 배율의 자동 여부를 저장하고 실행 중인 세션에 반영한다.
+    ///
+    /// - Parameter isOn: 자동으로 정할지 여부
+    private func applyCursorGainAutomatic(_ isOn: Bool) {
+        isCursorGainAutomatic = isOn
+        session.setCursorGain(CGFloat(effectiveCursorGain))
+        refreshControls()
+    }
+
+    /// 화면 구성이 바뀌면 불린다. 메인 화면이 바뀌었을 수 있으므로 자동 배율을 다시 계산한다.
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        session.setCursorGain(CGFloat(effectiveCursorGain))
         refreshControls()
     }
 
@@ -246,7 +286,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             isRunning: session.isRunning,
             isBusy: isBusy,
             direction: current,
-            cursorGain: cursorGain,
+            cursorGain: effectiveCursorGain,
+            isCursorGainAutomatic: isCursorGainAutomatic,
             restoreOnLaunch: restoreOnLaunch
         )
     }

@@ -178,6 +178,7 @@ final class PivotSession {
 
         // 세로 화면 위에서 커서 속도를 보정한다. 배율이 1이면 아무 일도 하지 않는다.
         cursorBooster.start(virtualID: virtualID, sidecarID: sidecar, gain: cursorGain)
+        pivotLog.notice("cursor gain=\(Double(cursorGain), format: .fixed(precision: 2), privacy: .public)")
 
         // 3. Sidecar 화면 전체를 덮는 출력 창을 띄운다.
         let window = ViewerWindow(

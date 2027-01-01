@@ -7,6 +7,31 @@ extension PivotGeometry {
     /// 다른 프로그램이 커서를 옮긴 경우를 걸러 내는 기준이다.
     public static let maxBoostableTravel: CGFloat = 300
 
+    /// 아이패드 화면 1mm 안에 들어가는 포인트 수.
+    ///
+    /// 아이패드 패널은 1인치에 264픽셀이고 Sidecar는 2배 배율을 쓴다. iPad mini(326픽셀)는 예외다.
+    /// Sidecar 화면이 보고하는 물리 크기는 실제 패널보다 약 17% 커서 이 값을 대신 쓴다.
+    public static let iPadPointsPerMillimeter: CGFloat = 264.0 / 2.0 / 25.4
+
+    /// 커서 이동 배율의 허용 범위
+    public static let cursorGainRange: ClosedRange<CGFloat> = 1...4
+
+    /// 메인 화면과 아이패드에서 커서가 같은 길이를 가도록 하는 이동 배율을 계산한다.
+    ///
+    /// macOS는 모든 화면에서 커서를 같은 포인트 수만큼 움직인다.
+    /// 포인트가 촘촘한 화면일수록 커서가 실제로 가는 길이가 짧다. 배율은 두 화면의 촘촘함의 비다.
+    ///
+    /// - Parameter referencePointsPerMillimeter: 메인 화면 1mm 안에 들어가는 포인트 수.
+    ///   화면이 물리 크기를 보고하지 않으면 0이다
+    /// - Returns: 1에서 4 사이의 이동 배율. 메인 화면의 크기를 모르면 1
+    public static func automaticCursorGain(referencePointsPerMillimeter: CGFloat) -> CGFloat {
+        guard referencePointsPerMillimeter > 0 else {
+            return cursorGainRange.lowerBound
+        }
+        let ratio = iPadPointsPerMillimeter / referencePointsPerMillimeter
+        return min(max(ratio, cursorGainRange.lowerBound), cursorGainRange.upperBound)
+    }
+
     /// 세로 화면 위에서 커서 이동에 배율을 적용한 위치를 계산한다.
     ///
     /// 이 함수는 방금 움직인 거리의 (배율 - 1)배만큼 커서를 더 보낼 위치를 돌려준다.
