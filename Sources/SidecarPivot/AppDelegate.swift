@@ -7,6 +7,8 @@ import PivotCore
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 회전 방향 설정을 저장하는 `UserDefaults` 키
     private static let directionKey = "rotationDirection"
+    /// 세로 화면의 커서 이동 배율을 저장하는 `UserDefaults` 키
+    private static let cursorGainKey = "cursorGain"
 
     /// 세로 모드 세션
     private let session = PivotSession()
@@ -28,6 +30,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 .flatMap(RotationDirection.init(rawValue:)) ?? .clockwise
         }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: Self.directionKey) }
+    }
+
+    /// 저장된 커서 이동 배율. 저장된 값이 없으면 1이고, 이때는 커서를 보정하지 않는다.
+    private var cursorGain: Double {
+        get { max(1, UserDefaults.standard.double(forKey: Self.cursorGainKey)) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.cursorGainKey) }
     }
 
     /// 앱이 시작되면 메뉴바 항목을 만들고 제어 창을 띄운다.
@@ -62,6 +70,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         controlPanel.onSelectDirection = { [weak self] selected in
             self?.applyDirection(selected)
+        }
+        controlPanel.onChangeCursorGain = { [weak self] gain in
+            self?.applyCursorGain(gain)
         }
 
         // Sidecar 연결이 끊기는 등 세션이 스스로 꺼지면 표시를 맞춘다.
@@ -124,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 do {
                     try await session.start(
                         direction: direction,
+                        cursorGain: CGFloat(cursorGain),
                         // 실행 인자 --no-capture는 캡처 없이 배치와 출력 창만 확인할 때 쓴다.
                         captureEnabled: !CommandLine.arguments.contains("--no-capture")
                     )
@@ -157,6 +169,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         refreshControls()
     }
 
+    /// 커서 이동 배율을 저장하고 실행 중인 세션에 반영한다.
+    ///
+    /// - Parameter gain: 새 이동 배율
+    private func applyCursorGain(_ gain: Double) {
+        cursorGain = gain
+        session.setCursorGain(CGFloat(gain))
+        refreshControls()
+    }
+
     /// 메뉴 항목과 제어 창의 표시를 현재 상태에 맞춘다.
     private func refreshControls() {
         pivotItem.state = session.isRunning ? .on : .off
@@ -165,7 +186,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for (option, item) in directionItems {
             item.state = option == current ? .on : .off
         }
-        controlPanel.update(isRunning: session.isRunning, isBusy: isBusy, direction: current)
+        controlPanel.update(
+            isRunning: session.isRunning,
+            isBusy: isBusy,
+            direction: current,
+            cursorGain: cursorGain
+        )
     }
 
     /// 세로 모드를 켜지 못한 이유를 알림 창으로 보여 준다.

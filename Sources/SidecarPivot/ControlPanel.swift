@@ -16,7 +16,7 @@ extension RotationDirection {
 
 /// 앱을 실행하면 보이는 제어 창.
 ///
-/// 세로 모드 스위치, 회전 방향 선택, 종료 버튼을 담는다.
+/// 세로 모드 스위치, 회전 방향 선택, 커서 속도 슬라이더, 종료 버튼을 담는다.
 /// 메뉴바가 좁은 화면에서는 macOS가 메뉴바 아이콘을 화면 밖에 둔다.
 /// 이 창은 어느 화면에서든 같은 조작을 할 수 있게 한다.
 @MainActor
@@ -25,6 +25,8 @@ final class ControlPanel: NSObject {
     var onTogglePivot: (() -> Void)?
     /// 회전 방향을 고르면 불린다. 인자는 고른 방향이다.
     var onSelectDirection: ((RotationDirection) -> Void)?
+    /// 커서 속도 슬라이더를 움직이면 불린다. 인자는 새 이동 배율이다.
+    var onChangeCursorGain: ((Double) -> Void)?
 
     /// 제어 창. 닫아도 해제하지 않고 다시 보일 때 재사용한다.
     private let window: NSWindow
@@ -32,6 +34,10 @@ final class ControlPanel: NSObject {
     private let pivotSwitch = NSSwitch()
     /// 회전 방향을 고르는 컨트롤. 칸의 순서는 `RotationDirection.allCases`와 같다.
     private let directionControl: NSSegmentedControl
+    /// 세로 화면의 커서 이동 배율을 고르는 슬라이더. 1배에서 4배까지 0.25 단위로 움직인다.
+    private let gainSlider = NSSlider(value: 1, minValue: 1, maxValue: 4, target: nil, action: nil)
+    /// 슬라이더 옆에 현재 배율을 보이는 글자
+    private let gainLabel = NSTextField(labelWithString: "")
 
     /// 제어 창을 만든다. 화면에는 `show()`를 부를 때 나타난다.
     override init() {
@@ -59,6 +65,16 @@ final class ControlPanel: NSObject {
         pivotSwitch.action = #selector(pivotSwitchChanged)
         directionControl.target = self
         directionControl.action = #selector(directionChanged)
+        gainSlider.target = self
+        gainSlider.action = #selector(gainChanged)
+        // 눈금 13개는 1배부터 4배까지 0.25 간격이다. 슬라이더는 눈금 위에만 멈춘다.
+        gainSlider.numberOfTickMarks = 13
+        gainSlider.allowsTickMarkValuesOnly = true
+        gainSlider.widthAnchor.constraint(equalToConstant: 180).isActive = true
+        // 배율 글자의 폭을 고정한다. 값이 바뀔 때 창 안의 배치가 흔들리지 않는다.
+        gainLabel.widthAnchor.constraint(equalToConstant: 52).isActive = true
+        let gainRow = NSStackView(views: [gainSlider, gainLabel])
+        gainRow.spacing = 8
         // target이 nil이면 동작이 응답 체인을 따라 NSApplication까지 올라간다.
         let quitButton = NSButton(
             title: "종료",
@@ -70,6 +86,7 @@ final class ControlPanel: NSObject {
         let grid = NSGridView(views: [
             [NSTextField(labelWithString: "세로 모드"), pivotSwitch],
             [NSTextField(labelWithString: "회전 방향"), directionControl],
+            [NSTextField(labelWithString: "커서 속도"), gainRow],
             [NSGridCell.emptyContentView, quitButton],
         ])
         grid.rowSpacing = 14
@@ -115,18 +132,26 @@ final class ControlPanel: NSObject {
     ///   - isRunning: 세로 모드가 켜져 있는지 여부
     ///   - isBusy: 켜거나 끄는 작업이 진행 중인지 여부
     ///   - direction: 현재 회전 방향
-    func update(isRunning: Bool, isBusy: Bool, direction: RotationDirection) {
+    ///   - cursorGain: 세로 화면의 커서 이동 배율
+    func update(isRunning: Bool, isBusy: Bool, direction: RotationDirection, cursorGain: Double) {
         pivotSwitch.isEnabled = !isBusy
         // 작업 중에는 사용자가 누른 상태를 그대로 둔다. 끝난 뒤에 실제 결과로 맞춘다.
         if !isBusy {
             pivotSwitch.state = isRunning ? .on : .off
         }
         directionControl.selectedSegment = RotationDirection.allCases.firstIndex(of: direction) ?? 0
+        gainSlider.doubleValue = cursorGain
+        gainLabel.stringValue = String(format: "%.2f배", cursorGain)
     }
 
     /// 세로 모드 스위치를 누르면 불린다.
     @objc private func pivotSwitchChanged() {
         onTogglePivot?()
+    }
+
+    /// 커서 속도 슬라이더를 움직이면 불린다.
+    @objc private func gainChanged() {
+        onChangeCursorGain?(gainSlider.doubleValue)
     }
 
     /// 회전 방향 컨트롤에서 칸을 고르면 불린다.

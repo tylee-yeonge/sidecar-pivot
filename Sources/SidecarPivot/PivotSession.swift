@@ -57,6 +57,8 @@ final class PivotSession {
     private var viewer: ViewerWindow?
     /// 가상 디스플레이 캡처
     private var capture: ScreenCapture?
+    /// 세로 화면 위의 커서 속도 보정
+    private let cursorBooster = CursorBooster()
     /// 화면 구성 변경 알림의 등록 토큰
     private var screenObserver: NSObjectProtocol?
 
@@ -64,9 +66,10 @@ final class PivotSession {
     ///
     /// - Parameters:
     ///   - direction: 화면을 돌리는 방향
+    ///   - cursorGain: 세로 화면 위의 커서 이동 배율. 1이면 보정하지 않는다
     ///   - captureEnabled: false면 권한 확인과 캡처를 건너뛴다. 진단용이다
     /// - Throws: 켜지 못한 이유를 담은 `PivotError` 또는 ScreenCaptureKit 오류
-    func start(direction: RotationDirection, captureEnabled: Bool) async throws {
+    func start(direction: RotationDirection, cursorGain: CGFloat, captureEnabled: Bool) async throws {
         guard !isRunning else {
             return
         }
@@ -82,7 +85,11 @@ final class PivotSession {
         sidecarOrigin = CGDisplayBounds(sidecar).origin
         isRunning = true
         do {
-            try await bringUp(direction: direction, captureEnabled: captureEnabled)
+            try await bringUp(
+                direction: direction,
+                cursorGain: cursorGain,
+                captureEnabled: captureEnabled
+            )
         } catch {
             // 중간에 실패하면 만든 것을 모두 정리하고 배치를 되돌린다.
             await stop()
@@ -100,6 +107,7 @@ final class PivotSession {
             NotificationCenter.default.removeObserver(screenObserver)
         }
         screenObserver = nil
+        cursorBooster.stop()
         capture?.stop()
         capture = nil
         viewer?.orderOut(nil)
@@ -125,8 +133,19 @@ final class PivotSession {
         viewer?.setAngle(PivotGeometry.rotationAngle(for: direction))
     }
 
+    /// 세로 화면 위의 커서 이동 배율을 바꾼다. 실행 중이면 곧바로 반영한다.
+    ///
+    /// - Parameter gain: 새 이동 배율
+    func setCursorGain(_ gain: CGFloat) {
+        cursorBooster.setGain(gain)
+    }
+
     /// 가상 디스플레이, 배치, 출력 창, 캡처를 차례로 만든다.
-    private func bringUp(direction: RotationDirection, captureEnabled: Bool) async throws {
+    private func bringUp(
+        direction: RotationDirection,
+        cursorGain: CGFloat,
+        captureEnabled: Bool
+    ) async throws {
         let sidecarBounds = CGDisplayBounds(sidecarID)
 
         // 1. Sidecar 화면의 가로와 세로를 맞바꾼 가상 디스플레이를 만든다.
@@ -156,6 +175,9 @@ final class PivotSession {
         pivotLog.notice(
             "layout applied=\(isApplied, privacy: .public) virtual=\(String(describing: virtualBounds), privacy: .public) sidecar=\(String(describing: parkedBounds), privacy: .public)"
         )
+
+        // 세로 화면 위에서 커서 속도를 보정한다. 배율이 1이면 아무 일도 하지 않는다.
+        cursorBooster.start(virtualID: virtualID, sidecarID: sidecar, gain: cursorGain)
 
         // 3. Sidecar 화면 전체를 덮는 출력 창을 띄운다.
         let window = ViewerWindow(
