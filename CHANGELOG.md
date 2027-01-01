@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [1.4.1] - 2027-01-01
+
+### Fixed
+
+- 업데이트 창에 앱 아이콘 대신 기본 아이콘이 보일 때가 있었다. macOS는 앱 아이콘을 그릴 때마다 아이콘 서비스에 그림을 요청한다. 서비스가 그림을 만드는 동안 창이 그려지면 기본 아이콘이 나왔다. 이제 앱이 시작할 때 번들의 아이콘 파일을 직접 읽어 앱 아이콘으로 등록한다. 업데이트 창과 정보 창이 이 그림을 쓴다.
+
 ## [1.4.0] - 2027-01-01
 
 ### Added
@@ -125,7 +131,8 @@
 - Sidecar 연결이 끊기면 세로 모드가 꺼진다. 다시 연결해도 자동으로 켜지지 않는다.
 - 커서 속도 보정은 펜 태블릿처럼 절대 좌표를 쓰는 입력 장치에서 확인하지 않았다.
 
-[Unreleased]: https://github.com/tylee-yeonge/sidecar-pivot/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/tylee-yeonge/sidecar-pivot/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.4.1
 [1.4.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.4.0
 [1.3.1]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.3.1
 [1.3.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.3.0
