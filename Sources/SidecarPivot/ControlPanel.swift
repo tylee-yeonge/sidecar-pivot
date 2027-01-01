@@ -16,7 +16,7 @@ extension RotationDirection {
 
 /// 앱을 실행하면 보이는 제어 창.
 ///
-/// 세로 모드 스위치, 회전 방향 선택, 커서 속도 슬라이더, 종료 버튼을 담는다.
+/// 세로 모드 스위치, 회전 방향 선택, 커서 속도 슬라이더, 이전 상태 복원 체크박스, 종료 버튼을 담는다.
 /// 메뉴바가 좁은 화면에서는 macOS가 메뉴바 아이콘을 화면 밖에 둔다.
 /// 이 창은 어느 화면에서든 같은 조작을 할 수 있게 한다.
 @MainActor
@@ -27,6 +27,8 @@ final class ControlPanel: NSObject {
     var onSelectDirection: ((RotationDirection) -> Void)?
     /// 커서 속도 슬라이더를 움직이면 불린다. 인자는 새 이동 배율이다.
     var onChangeCursorGain: ((Double) -> Void)?
+    /// 이전 상태 복원 체크박스를 누르면 불린다. 인자는 새 설정값이다.
+    var onChangeRestoreOnLaunch: ((Bool) -> Void)?
 
     /// 제어 창. 닫아도 해제하지 않고 다시 보일 때 재사용한다.
     private let window: NSWindow
@@ -38,6 +40,12 @@ final class ControlPanel: NSObject {
     private let gainSlider = NSSlider(value: 1, minValue: 1, maxValue: 4, target: nil, action: nil)
     /// 슬라이더 옆에 현재 배율을 보이는 글자
     private let gainLabel = NSTextField(labelWithString: "")
+    /// 실행할 때 세로 모드의 이전 상태를 되살릴지 고르는 체크박스
+    private let restoreCheckbox = NSButton(
+        checkboxWithTitle: "실행할 때 이전 상태로 시작",
+        target: nil,
+        action: nil
+    )
 
     /// 제어 창을 만든다. 화면에는 `show()`를 부를 때 나타난다.
     override init() {
@@ -75,6 +83,8 @@ final class ControlPanel: NSObject {
         gainLabel.widthAnchor.constraint(equalToConstant: 52).isActive = true
         let gainRow = NSStackView(views: [gainSlider, gainLabel])
         gainRow.spacing = 8
+        restoreCheckbox.target = self
+        restoreCheckbox.action = #selector(restoreChanged)
         // target이 nil이면 동작이 응답 체인을 따라 NSApplication까지 올라간다.
         let quitButton = NSButton(
             title: "종료",
@@ -87,6 +97,7 @@ final class ControlPanel: NSObject {
             [NSTextField(labelWithString: "세로 모드"), pivotSwitch],
             [NSTextField(labelWithString: "회전 방향"), directionControl],
             [NSTextField(labelWithString: "커서 속도"), gainRow],
+            [NSGridCell.emptyContentView, restoreCheckbox],
             [NSGridCell.emptyContentView, quitButton],
         ])
         grid.rowSpacing = 14
@@ -133,7 +144,14 @@ final class ControlPanel: NSObject {
     ///   - isBusy: 켜거나 끄는 작업이 진행 중인지 여부
     ///   - direction: 현재 회전 방향
     ///   - cursorGain: 세로 화면의 커서 이동 배율
-    func update(isRunning: Bool, isBusy: Bool, direction: RotationDirection, cursorGain: Double) {
+    ///   - restoreOnLaunch: 실행할 때 이전 상태로 시작할지 여부
+    func update(
+        isRunning: Bool,
+        isBusy: Bool,
+        direction: RotationDirection,
+        cursorGain: Double,
+        restoreOnLaunch: Bool
+    ) {
         pivotSwitch.isEnabled = !isBusy
         // 작업 중에는 사용자가 누른 상태를 그대로 둔다. 끝난 뒤에 실제 결과로 맞춘다.
         if !isBusy {
@@ -142,11 +160,17 @@ final class ControlPanel: NSObject {
         directionControl.selectedSegment = RotationDirection.allCases.firstIndex(of: direction) ?? 0
         gainSlider.doubleValue = cursorGain
         gainLabel.stringValue = String(format: "%.2f배", cursorGain)
+        restoreCheckbox.state = restoreOnLaunch ? .on : .off
     }
 
     /// 세로 모드 스위치를 누르면 불린다.
     @objc private func pivotSwitchChanged() {
         onTogglePivot?()
+    }
+
+    /// 이전 상태 복원 체크박스를 누르면 불린다.
+    @objc private func restoreChanged() {
+        onChangeRestoreOnLaunch?(restoreCheckbox.state == .on)
     }
 
     /// 커서 속도 슬라이더를 움직이면 불린다.

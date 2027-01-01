@@ -9,6 +9,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let directionKey = "rotationDirection"
     /// 세로 화면의 커서 이동 배율을 저장하는 `UserDefaults` 키
     private static let cursorGainKey = "cursorGain"
+    /// 실행할 때 이전 상태로 시작할지 여부를 저장하는 `UserDefaults` 키
+    private static let restoreOnLaunchKey = "restoreOnLaunch"
+    /// 사용자가 마지막으로 정한 세로 모드의 켜짐 여부를 저장하는 `UserDefaults` 키
+    private static let pivotEnabledKey = "pivotEnabled"
+
+    /// 세로 모드 전환을 시작한 주체. 실패했을 때의 안내와 상태 저장 여부가 달라진다.
+    private enum SwitchOrigin {
+        /// 사용자가 스위치나 메뉴로 직접 조작했다.
+        case user
+        /// 실행 인자 `--enable`로 요청했다.
+        case launchArgument
+        /// 실행할 때 저장된 이전 상태를 되살린다.
+        case restore
+    }
 
     /// 세로 모드 세션
     private let session = PivotSession()
@@ -38,7 +52,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         set { UserDefaults.standard.set(newValue, forKey: Self.cursorGainKey) }
     }
 
-    /// 앱이 시작되면 메뉴바 항목을 만들고 제어 창을 띄운다.
+    /// 실행할 때 이전 상태로 시작할지 여부. 저장된 값이 없으면 true다.
+    private var restoreOnLaunch: Bool {
+        get { UserDefaults.standard.object(forKey: Self.restoreOnLaunchKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: Self.restoreOnLaunchKey) }
+    }
+
+    /// 사용자가 마지막으로 정한 세로 모드의 켜짐 여부. 저장된 값이 없으면 false다.
+    private var wasPivotEnabled: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.pivotEnabledKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.pivotEnabledKey) }
+    }
+
+    /// 앱이 시작되면 메뉴바 항목을 만들고, 저장된 상태에 따라 세로 모드를 켜거나 제어 창을 띄운다.
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(
@@ -74,6 +100,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controlPanel.onChangeCursorGain = { [weak self] gain in
             self?.applyCursorGain(gain)
         }
+        controlPanel.onChangeRestoreOnLaunch = { [weak self] isOn in
+            self?.restoreOnLaunch = isOn
+        }
 
         // Sidecar 연결이 끊기는 등 세션이 스스로 꺼지면 표시를 맞춘다.
         session.onStopped = { [weak self] in
@@ -81,10 +110,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         refreshControls()
 
-        // 실행 인자 --enable이 있으면 곧바로 세로 모드를 켠다.
-        if CommandLine.arguments.contains("--enable") {
-            togglePivot()
-        } else {
+        switch LaunchPolicy.action(
+            enableRequested: CommandLine.arguments.contains("--enable"),
+            restoreOnLaunch: restoreOnLaunch,
+            wasEnabled: wasPivotEnabled
+        ) {
+        case .startRequested:
+            switchPivot(origin: .launchArgument)
+        case .startRestored:
+            pivotLog.notice("restoring previous state")
+            switchPivot(origin: .restore)
+        case .showControlPanel:
             // 메뉴바 아이콘이 가려진 화면에서도 앱이 떴음을 알 수 있게 제어 창을 띄운다.
             controlPanel.show()
         }
@@ -121,8 +157,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return root
     }
 
-    /// 세로 모드를 켜거나 끈다.
+    /// 세로 모드를 켜거나 끈다. 스위치나 메뉴로 직접 조작했을 때 불린다.
     @objc private func togglePivot() {
+        switchPivot(origin: .user)
+    }
+
+    /// 세로 모드를 켜거나 끈다.
+    ///
+    /// - Parameter origin: 전환을 시작한 주체
+    private func switchPivot(origin: SwitchOrigin) {
         guard !isBusy else {
             return
         }
@@ -140,8 +183,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         captureEnabled: !CommandLine.arguments.contains("--no-capture")
                     )
                 } catch {
-                    showError(error)
+                    if case PivotError.sidecarNotFound = error, origin == .restore {
+                        // 이전 상태를 되살리는 중에 Sidecar가 없으면 오류 창을 띄우지 않는다.
+                        pivotLog.notice("restore skipped: sidecar not connected")
+                    } else {
+                        showError(error)
+                    }
+                    // 복원에 실패하면 화면에 아무것도 남지 않는다. 제어 창을 띄워 앱이 떴음을 알린다.
+                    if origin == .restore {
+                        controlPanel.show()
+                    }
                 }
+            }
+            // 직접 조작한 결과만 저장한다. 복원이 실패해도 저장된 상태는 그대로 두어 다음 실행에서 다시 시도한다.
+            if origin == .user {
+                wasPivotEnabled = session.isRunning
             }
             isBusy = false
             refreshControls()
@@ -190,7 +246,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             isRunning: session.isRunning,
             isBusy: isBusy,
             direction: current,
-            cursorGain: cursorGain
+            cursorGain: cursorGain,
+            restoreOnLaunch: restoreOnLaunch
         )
     }
 
