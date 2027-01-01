@@ -21,6 +21,16 @@ public enum SidecarIdentity {
     }
 }
 
+/// 세로 화면을 가로 Sidecar 화면에 그릴 때 화면을 돌리는 방향.
+///
+/// 원시값은 설정 저장에 쓰는 문자열이다.
+public enum RotationDirection: String, CaseIterable {
+    /// 화면을 시계 방향으로 90도 돌려 그린다. 아이패드는 반시계 방향으로 돌려 세운다.
+    case clockwise
+    /// 화면을 반시계 방향으로 90도 돌려 그린다. 아이패드는 시계 방향으로 돌려 세운다.
+    case counterclockwise
+}
+
 /// 세로 모드에서 두 화면이 놓일 자리.
 ///
 /// 좌표는 Core Graphics 전역 좌표다. 원점은 메인 화면의 왼쪽 위이고 y는 아래로 커진다.
@@ -110,12 +120,16 @@ public enum PivotGeometry {
 
     /// 세로 화면을 가로 화면에 그릴 때의 회전 각도를 돌려준다.
     ///
-    /// 기본값은 시계 방향 90도다. 이때 아이패드는 가로 상태에서 반시계 방향으로 돌려 세운다.
-    /// 화면이 거꾸로 보이면 뒤집기 설정으로 방향을 바꾼다.
+    /// Core Animation은 y축이 위를 향하므로 양수 각도가 반시계 방향이다.
     ///
-    /// - Parameter flipped: 화면을 180도 뒤집을지 여부
-    /// - Returns: 회전 각도(라디안). 양수는 반시계 방향이다
-    public static func rotationAngle(flipped: Bool) -> CGFloat {
-        flipped ? CGFloat.pi / 2 : -CGFloat.pi / 2
+    /// - Parameter direction: 화면을 돌리는 방향
+    /// - Returns: 회전 각도(라디안). 시계 방향은 음수, 반시계 방향은 양수다
+    public static func rotationAngle(for direction: RotationDirection) -> CGFloat {
+        switch direction {
+        case .clockwise:
+            return -CGFloat.pi / 2
+        case .counterclockwise:
+            return CGFloat.pi / 2
+        }
     }
 }

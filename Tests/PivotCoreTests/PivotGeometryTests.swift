@@ -85,8 +85,15 @@ func cocoaFrameFlipsVerticalAxis() {
     #expect(frame == CGRect(x: 2931, y: -1578, width: 1349, height: 1011))
 }
 
-@Test("뒤집기 설정은 회전 방향을 반대로 바꾼다")
-func rotationAngleChangesSignWhenFlipped() {
-    #expect(PivotGeometry.rotationAngle(flipped: false) == -CGFloat.pi / 2)
-    #expect(PivotGeometry.rotationAngle(flipped: true) == CGFloat.pi / 2)
+@Test("시계 방향은 음수 각도, 반시계 방향은 양수 각도다")
+func rotationAngleFollowsDirection() {
+    #expect(PivotGeometry.rotationAngle(for: .clockwise) == -CGFloat.pi / 2)
+    #expect(PivotGeometry.rotationAngle(for: .counterclockwise) == CGFloat.pi / 2)
+}
+
+@Test("저장된 문자열에서 회전 방향을 되살린다. 모르는 값이면 nil이다")
+func rotationDirectionRoundTripsThroughRawValue() {
+    #expect(RotationDirection(rawValue: "clockwise") == .clockwise)
+    #expect(RotationDirection(rawValue: "counterclockwise") == .counterclockwise)
+    #expect(RotationDirection(rawValue: "sideways") == nil)
 }

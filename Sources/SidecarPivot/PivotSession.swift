@@ -63,10 +63,10 @@ final class PivotSession {
     /// 세로 모드를 켠다.
     ///
     /// - Parameters:
-    ///   - flipped: 화면을 180도 뒤집을지 여부
+    ///   - direction: 화면을 돌리는 방향
     ///   - captureEnabled: false면 권한 확인과 캡처를 건너뛴다. 진단용이다
     /// - Throws: 켜지 못한 이유를 담은 `PivotError` 또는 ScreenCaptureKit 오류
-    func start(flipped: Bool, captureEnabled: Bool) async throws {
+    func start(direction: RotationDirection, captureEnabled: Bool) async throws {
         guard !isRunning else {
             return
         }
@@ -82,7 +82,7 @@ final class PivotSession {
         sidecarOrigin = CGDisplayBounds(sidecar).origin
         isRunning = true
         do {
-            try await bringUp(flipped: flipped, captureEnabled: captureEnabled)
+            try await bringUp(direction: direction, captureEnabled: captureEnabled)
         } catch {
             // 중간에 실패하면 만든 것을 모두 정리하고 배치를 되돌린다.
             await stop()
@@ -120,13 +120,13 @@ final class PivotSession {
 
     /// 실행 중인 출력 창의 회전 방향을 바꾼다.
     ///
-    /// - Parameter flipped: 화면을 180도 뒤집을지 여부
-    func setFlipped(_ flipped: Bool) {
-        viewer?.setAngle(PivotGeometry.rotationAngle(flipped: flipped))
+    /// - Parameter direction: 화면을 돌리는 방향
+    func setDirection(_ direction: RotationDirection) {
+        viewer?.setAngle(PivotGeometry.rotationAngle(for: direction))
     }
 
     /// 가상 디스플레이, 배치, 출력 창, 캡처를 차례로 만든다.
-    private func bringUp(flipped: Bool, captureEnabled: Bool) async throws {
+    private func bringUp(direction: RotationDirection, captureEnabled: Bool) async throws {
         let sidecarBounds = CGDisplayBounds(sidecarID)
 
         // 1. Sidecar 화면의 가로와 세로를 맞바꾼 가상 디스플레이를 만든다.
@@ -160,7 +160,7 @@ final class PivotSession {
         // 3. Sidecar 화면 전체를 덮는 출력 창을 띄운다.
         let window = ViewerWindow(
             frame: viewerFrame(),
-            angle: PivotGeometry.rotationAngle(flipped: flipped)
+            angle: PivotGeometry.rotationAngle(for: direction)
         )
         window.onCursorEntered = { [weak self] in
             self?.pushCursorOut()

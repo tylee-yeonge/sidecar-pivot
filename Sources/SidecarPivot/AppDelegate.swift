@@ -1,10 +1,12 @@
 import AppKit
 
+import PivotCore
+
 /// 메뉴바 항목과 메뉴를 만들고, 메뉴 동작을 세션에 전달한다.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// 뒤집기 설정을 저장하는 `UserDefaults` 키
-    private static let flippedKey = "flipped"
+    /// 회전 방향 설정을 저장하는 `UserDefaults` 키
+    private static let directionKey = "rotationDirection"
 
     /// 세로 모드 세션
     private let session = PivotSession()
@@ -14,15 +16,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let menu = NSMenu()
     /// "세로 모드" 메뉴 항목. 체크 표시로 켜짐 상태를 보인다.
     private let pivotItem = NSMenuItem(title: "세로 모드", action: nil, keyEquivalent: "")
-    /// "화면 180도 뒤집기" 메뉴 항목
-    private let flipItem = NSMenuItem(title: "화면 180도 뒤집기", action: nil, keyEquivalent: "")
+    /// 회전 방향 메뉴 항목. 방향마다 하나씩 있고, 선택된 방향에 체크 표시가 붙는다.
+    private var directionItems: [RotationDirection: NSMenuItem] = [:]
     /// 켜거나 끄는 작업이 진행 중인지 여부. 진행 중에는 토글을 막는다.
     private var isBusy = false
 
-    /// 저장된 뒤집기 설정
-    private var isFlipped: Bool {
-        get { UserDefaults.standard.bool(forKey: Self.flippedKey) }
-        set { UserDefaults.standard.set(newValue, forKey: Self.flippedKey) }
+    /// 저장된 회전 방향. 저장된 값이 없으면 시계 방향이다.
+    private var direction: RotationDirection {
+        get {
+            UserDefaults.standard.string(forKey: Self.directionKey)
+                .flatMap(RotationDirection.init(rawValue:)) ?? .clockwise
+        }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: Self.directionKey) }
     }
 
     /// 앱이 시작되면 메뉴바 항목을 만든다.
@@ -35,13 +40,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         pivotItem.target = self
         pivotItem.action = #selector(togglePivot)
-        flipItem.target = self
-        flipItem.action = #selector(toggleFlip)
 
         // 항목의 활성 상태를 직접 관리한다. 켜고 끄는 도중에 토글을 막기 위해서다.
         menu.autoenablesItems = false
         menu.addItem(pivotItem)
-        menu.addItem(flipItem)
+        menu.addItem(makeDirectionItem())
         menu.addItem(.separator())
         menu.addItem(
             NSMenuItem(
@@ -82,6 +85,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    /// "회전 방향" 메뉴 항목을 만든다. 하위 메뉴에 방향별 항목을 둔다.
+    ///
+    /// - Returns: 하위 메뉴가 붙은 메뉴 항목
+    private func makeDirectionItem() -> NSMenuItem {
+        let submenu = NSMenu()
+        for option in RotationDirection.allCases {
+            let item = NSMenuItem(
+                title: Self.title(for: option),
+                action: #selector(selectDirection(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            // 어느 방향의 항목인지 원시값으로 기억해 둔다.
+            item.representedObject = option.rawValue
+            submenu.addItem(item)
+            directionItems[option] = item
+        }
+        let root = NSMenuItem(title: "회전 방향", action: nil, keyEquivalent: "")
+        root.submenu = submenu
+        return root
+    }
+
+    /// 회전 방향을 메뉴에 보일 이름으로 바꾼다.
+    ///
+    /// - Parameter direction: 회전 방향
+    /// - Returns: 메뉴에 보일 이름
+    private static func title(for direction: RotationDirection) -> String {
+        switch direction {
+        case .clockwise:
+            return "시계 방향 90도"
+        case .counterclockwise:
+            return "반시계 방향 90도"
+        }
+    }
+
     /// 커서 위치에 메뉴를 띄운다. 메뉴가 닫힐 때까지 돌아오지 않는다.
     private func showMenuAtCursor() {
         pivotLog.notice("menu shown at cursor")
@@ -103,7 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } else {
                 do {
                     try await session.start(
-                        flipped: isFlipped,
+                        direction: direction,
                         // 실행 인자 --no-capture는 캡처 없이 배치와 출력 창만 확인할 때 쓴다.
                         captureEnabled: !CommandLine.arguments.contains("--no-capture")
                     )
@@ -116,10 +154,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// 뒤집기 설정을 바꾸고 실행 중인 출력 창에 반영한다.
-    @objc private func toggleFlip() {
-        isFlipped.toggle()
-        session.setFlipped(isFlipped)
+    /// 메뉴에서 고른 회전 방향을 저장하고 실행 중인 출력 창에 반영한다.
+    ///
+    /// - Parameter sender: 선택된 메뉴 항목
+    @objc private func selectDirection(_ sender: NSMenuItem) {
+        guard let rawValue = sender.representedObject as? String,
+            let selected = RotationDirection(rawValue: rawValue)
+        else {
+            return
+        }
+        direction = selected
+        session.setDirection(selected)
         refreshMenu()
     }
 
@@ -127,7 +172,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func refreshMenu() {
         pivotItem.state = session.isRunning ? .on : .off
         pivotItem.isEnabled = !isBusy
-        flipItem.state = isFlipped ? .on : .off
+        let current = direction
+        for (option, item) in directionItems {
+            item.state = option == current ? .on : .off
+        }
     }
 
     /// 세로 모드를 켜지 못한 이유를 알림 창으로 보여 준다.
