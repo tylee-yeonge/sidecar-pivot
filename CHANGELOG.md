@@ -10,6 +10,26 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2027-01-01
+
+### Added
+
+- 자동 업데이트. 앱이 하루에 한 번 GitHub 릴리스의 피드를 읽어 새 버전을 확인한다. 새 버전이 있으면 알리고, 설치를 고르면 내려받아 교체한 뒤 다시 실행한다. 업데이트 프레임워크는 [Sparkle](https://sparkle-project.org) 2.11.2다.
+- 메뉴의 "업데이트 확인…" 항목. 새 버전을 지금 확인한다. 예약된 확인에서 새 버전을 찾았는데 창을 맨 앞에 띄울 수 없으면, 이 항목의 제목이 새 버전 이름으로 바뀐다.
+- 설정 창의 "자동으로 업데이트 확인" 체크박스. 기본값은 켜짐이다.
+- 설정 창의 "최신 버전 확인" 버튼과 "업데이트 시작" 버튼. 자동 확인을 끄면 보인다. "최신 버전 확인"은 새 버전이 있는지 확인하고 결과를 옆에 보인다. "업데이트 시작"은 찾은 새 버전을 다시 묻지 않고 내려받아 설치한 뒤 앱을 다시 실행한다.
+- 업데이트 피드. 릴리스 워크플로가 DMG를 EdDSA 키로 서명해 `appcast.xml`을 만들고 릴리스에 첨부한다. 저장소 비밀값 `SPARKLE_PRIVATE_KEY`가 없으면 릴리스를 만들지 않는다.
+
+### Changed
+
+- 앱 번들에 Sparkle 프레임워크가 들어간다. DMG 크기는 0.8MB에서 1.7MB로 늘었다.
+- 빌드할 때 SwiftPM이 Sparkle 패키지를 GitHub에서 내려받는다.
+
+### Known Issues
+
+- 1.2.0 이하 버전에는 자동 업데이트가 없다. 이 버전들은 DMG를 내려받아 직접 교체한다.
+- 업데이트 서명 키를 잃으면 이미 설치된 앱에 업데이트를 보낼 수 없다. Sparkle의 키 교체는 Apple Developer ID로 서명한 앱에만 동작한다.
+
 ## [1.2.0] - 2027-01-01
 
 ### Added
@@ -80,7 +100,8 @@
 - Sidecar 연결이 끊기면 세로 모드가 꺼진다. 다시 연결해도 자동으로 켜지지 않는다.
 - 커서 속도 보정은 펜 태블릿처럼 절대 좌표를 쓰는 입력 장치에서 확인하지 않았다.
 
-[Unreleased]: https://github.com/tylee-yeonge/sidecar-pivot/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/tylee-yeonge/sidecar-pivot/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.3.0
 [1.2.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.2.0
 [1.1.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.1.0
 [1.0.0]: https://github.com/tylee-yeonge/sidecar-pivot/releases/tag/v1.0.0
