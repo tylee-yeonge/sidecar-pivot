@@ -19,6 +19,11 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/SidecarPivot" "$APP/Contents/MacOS/SidecarPivot"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 
+# 빌드 번호는 커밋 수다. 소스의 Info.plist에는 자리만 잡아 두고 번들에 실제 값을 넣는다.
+# git 저장소가 아니면 Info.plist의 값을 그대로 쓴다.
+BUILD_NUMBER="$(git rev-list --count HEAD 2>/dev/null || plutil -extract CFBundleVersion raw Resources/Info.plist)"
+plutil -replace CFBundleVersion -string "$BUILD_NUMBER" "$APP/Contents/Info.plist"
+
 # 아이콘 원본(1024픽셀 PNG)을 크기별 그림으로 줄여 icns 파일 하나로 묶는다.
 # 원본은 scripts/make-icon.swift가 그린다. 임시 폴더는 스크립트가 끝나면 지운다.
 ICON_WORK="$(mktemp -d)"

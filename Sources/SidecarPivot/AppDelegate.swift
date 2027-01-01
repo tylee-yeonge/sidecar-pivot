@@ -2,7 +2,7 @@ import AppKit
 
 import PivotCore
 
-/// 메뉴바 항목과 제어 창을 만들고, 두 곳의 조작을 세션에 전달한다.
+/// 메뉴바 항목과 설정 창을 만들고, 설정 창의 조작을 세션에 전달한다.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 회전 방향 설정을 저장하는 `UserDefaults` 키
@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 세로 모드 전환을 시작한 주체. 실패했을 때의 안내와 상태 저장 여부가 달라진다.
     private enum SwitchOrigin {
-        /// 사용자가 스위치나 메뉴로 직접 조작했다.
+        /// 사용자가 설정 창의 스위치로 직접 조작했다.
         case user
         /// 실행 인자 `--enable`로 요청했다.
         case launchArgument
@@ -30,12 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let session = PivotSession()
     /// 메뉴바 항목. 참조를 놓으면 메뉴바에서 사라진다.
     private var statusItem: NSStatusItem?
-    /// 앱을 실행하거나 다시 실행하면 보이는 제어 창
-    private let controlPanel = ControlPanel()
-    /// "세로 모드" 메뉴 항목. 체크 표시로 켜짐 상태를 보인다.
-    private let pivotItem = NSMenuItem(title: "세로 모드", action: nil, keyEquivalent: "")
-    /// 회전 방향 메뉴 항목. 방향마다 하나씩 있고, 선택된 방향에 체크 표시가 붙는다.
-    private var directionItems: [RotationDirection: NSMenuItem] = [:]
+    /// 메뉴의 "설정…"을 누르거나 앱을 다시 실행하면 보이는 설정 창
+    private let settingsPanel = SettingsPanel()
     /// 켜거나 끄는 작업이 진행 중인지 여부. 진행 중에는 토글을 막는다.
     private var isBusy = false
 
@@ -86,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         set { UserDefaults.standard.set(newValue, forKey: Self.pivotEnabledKey) }
     }
 
-    /// 앱이 시작되면 메뉴바 항목을 만들고, 저장된 상태에 따라 세로 모드를 켜거나 제어 창을 띄운다.
+    /// 앱이 시작되면 메뉴바 항목을 만들고, 저장된 상태에 따라 세로 모드를 켜거나 메뉴바에서 기다린다.
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(
@@ -94,14 +90,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             accessibilityDescription: "Sidecar Pivot"
         )
 
-        pivotItem.target = self
-        pivotItem.action = #selector(togglePivot)
-
+        // 메뉴는 창을 여는 항목과 종료만 담는다. 세로 모드와 회전 방향은 설정 창에서 바꾼다.
         let menu = NSMenu()
-        // 항목의 활성 상태를 직접 관리한다. 켜고 끄는 도중에 토글을 막기 위해서다.
-        menu.autoenablesItems = false
-        menu.addItem(pivotItem)
-        menu.addItem(makeDirectionItem())
+        let settingsItem = NSMenuItem(title: "설정…", action: #selector(showSettings), keyEquivalent: ",")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
+        let aboutItem = NSMenuItem(title: "Sidecar Pivot 정보", action: #selector(showAbout), keyEquivalent: "")
+        aboutItem.target = self
+        menu.addItem(aboutItem)
         menu.addItem(.separator())
         menu.addItem(
             NSMenuItem(
@@ -113,19 +109,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.menu = menu
         statusItem = item
 
-        controlPanel.onTogglePivot = { [weak self] in
+        settingsPanel.onTogglePivot = { [weak self] in
             self?.togglePivot()
         }
-        controlPanel.onSelectDirection = { [weak self] selected in
+        settingsPanel.onSelectDirection = { [weak self] selected in
             self?.applyDirection(selected)
         }
-        controlPanel.onChangeCursorGain = { [weak self] gain in
+        settingsPanel.onChangeCursorGain = { [weak self] gain in
             self?.applyCursorGain(gain)
         }
-        controlPanel.onChangeCursorGainAutomatic = { [weak self] isOn in
+        settingsPanel.onChangeCursorGainAutomatic = { [weak self] isOn in
             self?.applyCursorGainAutomatic(isOn)
         }
-        controlPanel.onChangeRestoreOnLaunch = { [weak self] isOn in
+        settingsPanel.onChangeRestoreOnLaunch = { [weak self] isOn in
             self?.restoreOnLaunch = isOn
         }
 
@@ -145,45 +141,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .startRestored:
             pivotLog.notice("restoring previous state")
             switchPivot(origin: .restore)
-        case .showControlPanel:
-            // 메뉴바 아이콘이 가려진 화면에서도 앱이 떴음을 알 수 있게 제어 창을 띄운다.
-            controlPanel.show()
+        case .stayIdle:
+            // 창을 띄우지 않고 메뉴바에서 기다린다. 설정 창은 메뉴바 아이콘의 메뉴에서 연다.
+            break
         }
     }
 
-    /// 실행 중인 앱을 다시 실행하면 불린다. 제어 창을 다시 띄운다.
+    /// 실행 중인 앱을 다시 실행하면 불린다. 설정 창을 띄운다.
     ///
-    /// 제어 창을 닫은 뒤에도 이 경로로 어느 화면에서든 조작할 수 있다.
+    /// 메뉴바가 좁은 화면에서는 macOS가 메뉴바 아이콘을 표시하지 않는다.
+    /// 그런 화면에서도 이 경로로 설정 창에 닿을 수 있다.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        pivotLog.notice("control panel shown on reopen")
-        controlPanel.show()
+        pivotLog.notice("settings shown on reopen")
+        settingsPanel.show()
         return false
     }
 
-    /// "회전 방향" 메뉴 항목을 만든다. 하위 메뉴에 방향별 항목을 둔다.
-    ///
-    /// - Returns: 하위 메뉴가 붙은 메뉴 항목
-    private func makeDirectionItem() -> NSMenuItem {
-        let submenu = NSMenu()
-        for option in RotationDirection.allCases {
-            let item = NSMenuItem(
-                title: option.displayName,
-                action: #selector(selectDirection(_:)),
-                keyEquivalent: ""
-            )
-            item.target = self
-            // 어느 방향의 항목인지 원시값으로 기억해 둔다.
-            item.representedObject = option.rawValue
-            submenu.addItem(item)
-            directionItems[option] = item
-        }
-        let root = NSMenuItem(title: "회전 방향", action: nil, keyEquivalent: "")
-        root.submenu = submenu
-        return root
+    /// 메뉴의 "설정…"을 누르면 불린다. 설정 창을 띄운다.
+    @objc private func showSettings() {
+        settingsPanel.show()
     }
 
-    /// 세로 모드를 켜거나 끈다. 스위치나 메뉴로 직접 조작했을 때 불린다.
-    @objc private func togglePivot() {
+    /// 메뉴의 "Sidecar Pivot 정보"를 누르면 불린다. 정보 창을 띄운다.
+    @objc private func showAbout() {
+        AboutPanel.show()
+    }
+
+    /// 세로 모드를 켜거나 끈다. 설정 창의 스위치로 직접 조작했을 때 불린다.
+    private func togglePivot() {
         switchPivot(origin: .user)
     }
 
@@ -210,13 +195,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 } catch {
                     if case PivotError.sidecarNotFound = error, origin == .restore {
                         // 이전 상태를 되살리는 중에 Sidecar가 없으면 오류 창을 띄우지 않는다.
+                        // 앱은 메뉴바에서 기다리고, 저장된 상태는 그대로 둔다.
                         pivotLog.notice("restore skipped: sidecar not connected")
                     } else {
                         showError(error)
-                    }
-                    // 복원에 실패하면 화면에 아무것도 남지 않는다. 제어 창을 띄워 앱이 떴음을 알린다.
-                    if origin == .restore {
-                        controlPanel.show()
                     }
                 }
             }
@@ -227,18 +209,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             isBusy = false
             refreshControls()
         }
-    }
-
-    /// 메뉴에서 회전 방향을 고르면 불린다.
-    ///
-    /// - Parameter sender: 선택된 메뉴 항목
-    @objc private func selectDirection(_ sender: NSMenuItem) {
-        guard let rawValue = sender.representedObject as? String,
-            let selected = RotationDirection(rawValue: rawValue)
-        else {
-            return
-        }
-        applyDirection(selected)
     }
 
     /// 회전 방향을 저장하고 실행 중인 출력 창에 반영한다.
@@ -277,18 +247,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         refreshControls()
     }
 
-    /// 메뉴 항목과 제어 창의 표시를 현재 상태에 맞춘다.
+    /// 설정 창의 표시를 현재 상태에 맞춘다.
     private func refreshControls() {
-        pivotItem.state = session.isRunning ? .on : .off
-        pivotItem.isEnabled = !isBusy
-        let current = direction
-        for (option, item) in directionItems {
-            item.state = option == current ? .on : .off
-        }
-        controlPanel.update(
+        settingsPanel.update(
             isRunning: session.isRunning,
             isBusy: isBusy,
-            direction: current,
+            direction: direction,
             cursorGain: effectiveCursorGain,
             isCursorGainAutomatic: isCursorGainAutomatic,
             restoreOnLaunch: restoreOnLaunch

@@ -33,8 +33,11 @@ jobs:
     timeout-minutes: 30
 
     steps:
+      # 빌드 번호가 커밋 수라서 전체 기록을 받는다. 기본값은 최신 커밋 하나만 받는다.
       - name: Check out the repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Show toolchain
         run: |

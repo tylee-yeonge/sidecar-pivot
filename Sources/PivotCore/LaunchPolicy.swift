@@ -2,10 +2,10 @@
 public enum LaunchAction: Equatable {
     /// 실행 인자로 요청받아 세로 모드를 켠다. 켜지 못하면 이유를 알린다.
     case startRequested
-    /// 저장된 이전 상태에 따라 세로 모드를 되살린다. Sidecar가 없으면 조용히 제어 창을 띄운다.
+    /// 저장된 이전 상태에 따라 세로 모드를 되살린다. Sidecar가 없으면 오류 없이 기다린다.
     case startRestored
-    /// 세로 모드를 켜지 않고 제어 창을 띄운다.
-    case showControlPanel
+    /// 세로 모드를 켜지 않고 메뉴바에서 기다린다. 창은 띄우지 않는다.
+    case stayIdle
 }
 
 /// 앱을 실행한 직후에 할 일을 정하는 규칙.
@@ -29,6 +29,6 @@ public enum LaunchPolicy {
         if restoreOnLaunch && wasEnabled {
             return .startRestored
         }
-        return .showControlPanel
+        return .stayIdle
     }
 }

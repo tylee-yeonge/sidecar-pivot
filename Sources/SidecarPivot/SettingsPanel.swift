@@ -3,7 +3,7 @@ import AppKit
 import PivotCore
 
 extension RotationDirection {
-    /// 메뉴와 제어 창에 보일 이름
+    /// 설정 창에 보일 이름
     var displayName: String {
         switch self {
         case .clockwise:
@@ -14,13 +14,13 @@ extension RotationDirection {
     }
 }
 
-/// 앱을 실행하면 보이는 제어 창.
+/// 메뉴의 "설정…"이 띄우는 설정 창.
 ///
 /// 세로 모드 스위치, 회전 방향 선택, 커서 속도 슬라이더, 이전 상태 복원 체크박스, 종료 버튼을 담는다.
 /// 메뉴바가 좁은 화면에서는 macOS가 메뉴바 아이콘을 화면 밖에 둔다.
 /// 이 창은 어느 화면에서든 같은 조작을 할 수 있게 한다.
 @MainActor
-final class ControlPanel: NSObject {
+final class SettingsPanel: NSObject {
     /// 세로 모드 스위치를 누르면 불린다.
     var onTogglePivot: (() -> Void)?
     /// 회전 방향을 고르면 불린다. 인자는 고른 방향이다.
@@ -32,7 +32,7 @@ final class ControlPanel: NSObject {
     /// 이전 상태 복원 체크박스를 누르면 불린다. 인자는 새 설정값이다.
     var onChangeRestoreOnLaunch: ((Bool) -> Void)?
 
-    /// 제어 창. 닫아도 해제하지 않고 다시 보일 때 재사용한다.
+    /// 설정 창. 닫아도 해제하지 않고 다시 보일 때 재사용한다.
     private let window: NSWindow
     /// 세로 모드를 켜고 끄는 스위치
     private let pivotSwitch = NSSwitch()
@@ -51,7 +51,7 @@ final class ControlPanel: NSObject {
         action: nil
     )
 
-    /// 제어 창을 만든다. 화면에는 `show()`를 부를 때 나타난다.
+    /// 설정 창을 만든다. 화면에는 `show()`를 부를 때 나타난다.
     override init() {
         window = NSWindow(
             contentRect: .zero,
@@ -67,9 +67,7 @@ final class ControlPanel: NSObject {
         )
         super.init()
 
-        // 창 제목에 버전을 붙인다. 실행 중인 앱이 어느 빌드인지 바로 알 수 있다.
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        window.title = ["Sidecar Pivot", version].compactMap { $0 }.joined(separator: " ")
+        window.title = "Sidecar Pivot 설정"
         // 창을 닫아도 앱은 메뉴바에 남는다. 창 객체는 다시 쓰기 위해 유지한다.
         window.isReleasedWhenClosed = false
 
@@ -122,7 +120,7 @@ final class ControlPanel: NSObject {
         window.setContentSize(content.fittingSize)
     }
 
-    /// 제어 창을 커서가 있는 화면의 가운데에 띄운다.
+    /// 설정 창을 커서가 있는 화면의 가운데에 띄운다.
     func show() {
         // 커서가 있는 화면은 사용자가 지금 보고 있는 화면일 가능성이 높다.
         let cursor = NSEvent.mouseLocation
