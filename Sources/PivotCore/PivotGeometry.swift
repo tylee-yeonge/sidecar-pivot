@@ -31,12 +31,14 @@ public enum RotationDirection: String, CaseIterable {
     case counterclockwise
 }
 
-/// 세로 모드에서 두 화면이 놓일 자리.
+/// 세로 모드에서 세 화면이 놓일 자리.
 ///
 /// 좌표는 Core Graphics 전역 좌표다. 원점은 메인 화면의 왼쪽 위이고 y는 아래로 커진다.
 public struct PivotLayout: Equatable {
     /// 세로 가상 디스플레이의 왼쪽 위 좌표
     public let virtualOrigin: CGPoint
+    /// 완충 화면의 왼쪽 위 좌표
+    public let bufferOrigin: CGPoint
     /// 옮겨 둔 Sidecar 화면의 왼쪽 위 좌표
     public let sidecarOrigin: CGPoint
 }
@@ -51,16 +53,25 @@ public enum PivotGeometry {
         CGSize(width: landscape.height, height: landscape.width)
     }
 
-    /// 세로 화면과 Sidecar 화면의 자리를 계산한다.
+    /// 완충 화면의 크기(포인트).
+    ///
+    /// 완충 화면은 세로 화면과 Sidecar 화면 사이에 끼우는, 어디에도 출력하지 않는 화면이다.
+    /// macOS는 모서리만 닿은 화면 사이에서도 커서를 대각선으로 넘긴다.
+    /// 세로 화면의 구석으로 민 커서는 Sidecar 화면 대신 이 화면에 들어간다.
+    /// 한 번의 마우스 이동이 이 크기를 넘지 못해야 커서가 이 화면을 건너뛰지 못한다.
+    /// macOS 27.2.1은 가로 800포인트, 세로 600포인트보다 작은 가상 디스플레이를 활성화하지 않는다.
+    /// 그래서 활성화되는 가장 작은 크기를 쓴다.
+    public static let bufferSize = CGSize(width: 800, height: 600)
+
+    /// 세로 화면, 완충 화면, Sidecar 화면의 자리를 계산한다.
     ///
     /// 세로 화면은 Sidecar 화면이 있던 자리에 둔다. 이때 메인 화면 쪽을 향한 변을 맞춘다.
-    /// Sidecar 화면은 세로 화면에서 메인 화면의 반대쪽 모서리에 둔다.
-    /// 모서리 한 점에서만 닿으므로 커서가 Sidecar 화면으로 넘어가기 어렵다.
+    /// 완충 화면은 세로 화면에서 메인 화면의 반대쪽 모서리에 두고, Sidecar 화면은 그 너머에 둔다.
     ///
     /// - Parameters:
     ///   - sidecar: Sidecar 화면의 현재 영역
     ///   - main: 메인 화면의 영역
-    /// - Returns: 두 화면의 새 원점
+    /// - Returns: 세 화면의 새 원점
     public static func layout(sidecar: CGRect, main: CGRect) -> PivotLayout {
         let size = portraitSize(of: sidecar.size)
         // Sidecar 화면이 메인 화면의 왼쪽이나 위에 있으면 반대쪽 변을 기준으로 맞춘다.
@@ -68,18 +79,62 @@ public enum PivotGeometry {
         let isAboveMain = sidecar.maxY <= main.minY
         let virtualX = isLeftOfMain ? sidecar.maxX - size.width : sidecar.minX
         let virtualY = isAboveMain ? sidecar.maxY - size.height : sidecar.minY
-        // Sidecar 화면은 세로 화면의 바깥쪽 모서리에 꼭짓점만 닿게 둔다.
-        let parkedX = isLeftOfMain ? virtualX - sidecar.width : virtualX + size.width
-        let parkedY = isAboveMain ? virtualY - sidecar.height : virtualY + size.height
+        return parkedLayout(
+            virtual: CGRect(x: virtualX, y: virtualY, width: size.width, height: size.height),
+            sidecarSize: sidecar.size,
+            isLeftOfMain: isLeftOfMain,
+            isAboveMain: isAboveMain
+        )
+    }
+
+    /// 세로 화면의 현재 자리에서 완충 화면과 Sidecar 화면의 자리를 계산한다.
+    ///
+    /// 화면 구성이 바뀐 뒤에 배치를 다시 맞출 때 쓴다. 세로 화면의 자리는 바꾸지 않는다.
+    ///
+    /// - Parameters:
+    ///   - virtual: 세로 가상 디스플레이의 현재 영역
+    ///   - sidecarSize: Sidecar 화면의 크기
+    ///   - main: 메인 화면의 영역
+    /// - Returns: 세 화면의 원점. 세로 화면의 원점은 받은 값 그대로다
+    public static func parkedLayout(virtual: CGRect, sidecarSize: CGSize, main: CGRect) -> PivotLayout {
+        parkedLayout(
+            virtual: virtual,
+            sidecarSize: sidecarSize,
+            isLeftOfMain: virtual.maxX <= main.minX,
+            isAboveMain: virtual.maxY <= main.minY
+        )
+    }
+
+    /// 완충 화면과 Sidecar 화면을 세로 화면의 바깥쪽 모서리에서 대각선으로 이어 놓는다.
+    ///
+    /// 이웃한 화면끼리는 꼭짓점 하나에서만 닿는다. 변을 맞대지 않으므로 커서가 곧장 넘어가지 못한다.
+    ///
+    /// - Parameters:
+    ///   - virtual: 세로 가상 디스플레이의 영역
+    ///   - sidecarSize: Sidecar 화면의 크기
+    ///   - isLeftOfMain: 세로 화면이 메인 화면의 왼쪽에 있는지 여부. 참이면 왼쪽으로 이어 놓는다
+    ///   - isAboveMain: 세로 화면이 메인 화면의 위에 있는지 여부. 참이면 위쪽으로 이어 놓는다
+    /// - Returns: 세 화면의 원점
+    private static func parkedLayout(
+        virtual: CGRect,
+        sidecarSize: CGSize,
+        isLeftOfMain: Bool,
+        isAboveMain: Bool
+    ) -> PivotLayout {
+        let bufferX = isLeftOfMain ? virtual.minX - bufferSize.width : virtual.maxX
+        let bufferY = isAboveMain ? virtual.minY - bufferSize.height : virtual.maxY
+        let parkedX = isLeftOfMain ? bufferX - sidecarSize.width : bufferX + bufferSize.width
+        let parkedY = isAboveMain ? bufferY - sidecarSize.height : bufferY + bufferSize.height
         return PivotLayout(
-            virtualOrigin: CGPoint(x: virtualX, y: virtualY),
+            virtualOrigin: virtual.origin,
+            bufferOrigin: CGPoint(x: bufferX, y: bufferY),
             sidecarOrigin: CGPoint(x: parkedX, y: parkedY)
         )
     }
 
     /// 주어진 점에서 가장 가까운, 화면 안쪽의 점을 찾는다.
     ///
-    /// 커서가 Sidecar 화면으로 들어왔을 때 돌려보낼 위치를 정하는 데 쓴다.
+    /// 커서가 완충 화면이나 Sidecar 화면으로 들어왔을 때 돌려보낼 위치를 정하는 데 쓴다.
     ///
     /// - Parameters:
     ///   - point: 현재 커서 위치

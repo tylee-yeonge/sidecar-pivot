@@ -25,43 +25,75 @@ func portraitSizeSwapsWidthAndHeight() {
     #expect(PivotGeometry.portraitSize(of: sidecarSize) == CGSize(width: 1011, height: 1349))
 }
 
-@Test("Sidecar가 메인의 오른쪽에 있으면 세로 화면이 그 자리에 오고 Sidecar는 오른쪽 아래 모서리로 간다")
+@Test("Sidecar가 메인의 오른쪽에 있으면 세로 화면이 그 자리에 오고 완충 화면과 Sidecar가 오른쪽 아래로 이어진다")
 func layoutWhenSidecarIsRightOfMain() {
     let result = layout(sidecarOrigin: CGPoint(x: 1920, y: 298))
     #expect(result.virtualOrigin == CGPoint(x: 1920, y: 298))
-    #expect(result.sidecarOrigin == CGPoint(x: 2931, y: 1647))
+    #expect(result.bufferOrigin == CGPoint(x: 2931, y: 1647))
+    #expect(result.sidecarOrigin == CGPoint(x: 3731, y: 2247))
 }
 
 @Test("Sidecar가 메인의 왼쪽에 있으면 세로 화면의 오른쪽 변이 메인에 붙는다")
 func layoutWhenSidecarIsLeftOfMain() {
     let result = layout(sidecarOrigin: CGPoint(x: -1349, y: 0))
     #expect(result.virtualOrigin == CGPoint(x: -1011, y: 0))
-    #expect(result.sidecarOrigin == CGPoint(x: -2360, y: 1349))
+    #expect(result.bufferOrigin == CGPoint(x: -1811, y: 1349))
+    #expect(result.sidecarOrigin == CGPoint(x: -3160, y: 1949))
 }
 
 @Test("Sidecar가 메인의 위에 있으면 세로 화면의 아래 변이 메인에 붙는다")
 func layoutWhenSidecarIsAboveMain() {
     let result = layout(sidecarOrigin: CGPoint(x: 0, y: -1011))
     #expect(result.virtualOrigin == CGPoint(x: 0, y: -1349))
-    #expect(result.sidecarOrigin == CGPoint(x: 1011, y: -2360))
+    #expect(result.bufferOrigin == CGPoint(x: 1011, y: -1949))
+    #expect(result.sidecarOrigin == CGPoint(x: 1811, y: -2960))
 }
 
 @Test("Sidecar가 메인의 아래에 있으면 세로 화면의 위 변이 메인에 붙는다")
 func layoutWhenSidecarIsBelowMain() {
     let result = layout(sidecarOrigin: CGPoint(x: 0, y: 1080))
     #expect(result.virtualOrigin == CGPoint(x: 0, y: 1080))
-    #expect(result.sidecarOrigin == CGPoint(x: 1011, y: 2429))
+    #expect(result.bufferOrigin == CGPoint(x: 1011, y: 2429))
+    #expect(result.sidecarOrigin == CGPoint(x: 1811, y: 3029))
 }
 
-@Test("옮겨진 Sidecar 화면은 세로 화면과 모서리 한 점에서만 만난다")
-func parkedSidecarTouchesVirtualDisplayOnlyAtCorner() {
+@Test("완충 화면은 세로 화면과, Sidecar 화면은 완충 화면과 모서리 한 점에서만 만난다")
+func parkedDisplaysTouchOnlyAtCorners() {
     let result = layout(sidecarOrigin: CGPoint(x: 1920, y: 298))
     let virtual = CGRect(origin: result.virtualOrigin, size: PivotGeometry.portraitSize(of: sidecarSize))
+    let buffer = CGRect(origin: result.bufferOrigin, size: PivotGeometry.bufferSize)
     let parked = CGRect(origin: result.sidecarOrigin, size: sidecarSize)
-    // 두 사각형의 교집합은 넓이가 없어야 하고, 메인 화면과는 떨어져 있어야 한다.
-    #expect(virtual.intersection(parked).width == 0)
-    #expect(virtual.intersection(parked).height == 0)
+    // 이웃한 두 사각형의 교집합은 가로와 세로가 모두 0인 점이어야 한다.
+    #expect(virtual.intersection(buffer).size == .zero)
+    #expect(!virtual.intersection(buffer).isNull)
+    #expect(buffer.intersection(parked).size == .zero)
+    #expect(!buffer.intersection(parked).isNull)
+    // Sidecar 화면은 세로 화면과 닿지 않고, 두 화면 모두 메인 화면과 떨어져 있어야 한다.
+    #expect(virtual.intersection(parked).isNull)
+    #expect(!buffer.intersects(mainBounds))
     #expect(!parked.intersects(mainBounds))
+}
+
+@Test("세로 화면의 현재 자리에서 완충 화면과 Sidecar 화면의 자리를 다시 계산한다")
+func parkedLayoutFollowsCurrentVirtualDisplay() {
+    // 처음 배치와 같은 자리에 있으면 같은 결과가 나온다.
+    let original = layout(sidecarOrigin: CGPoint(x: 1920, y: 298))
+    let portrait = PivotGeometry.portraitSize(of: sidecarSize)
+    let same = PivotGeometry.parkedLayout(
+        virtual: CGRect(origin: original.virtualOrigin, size: portrait),
+        sidecarSize: sidecarSize,
+        main: mainBounds
+    )
+    #expect(same == original)
+    // 세로 화면을 메인 화면의 왼쪽으로 옮기면 나머지 두 화면은 왼쪽 아래로 이어진다.
+    let moved = PivotGeometry.parkedLayout(
+        virtual: CGRect(origin: CGPoint(x: -1011, y: 0), size: portrait),
+        sidecarSize: sidecarSize,
+        main: mainBounds
+    )
+    #expect(moved.virtualOrigin == CGPoint(x: -1011, y: 0))
+    #expect(moved.bufferOrigin == CGPoint(x: -1811, y: 1349))
+    #expect(moved.sidecarOrigin == CGPoint(x: -3160, y: 1949))
 }
 
 @Test("커서는 가장 가까운 다른 화면의 안쪽 점으로 옮겨진다")

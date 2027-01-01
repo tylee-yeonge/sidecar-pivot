@@ -19,6 +19,7 @@ extension RotationDirection {
 /// 세로 모드 스위치, 회전 방향 선택, 커서 속도 슬라이더, 이전 상태 복원 체크박스,
 /// 업데이트 자동 확인 체크박스, 종료 버튼을 담는다.
 /// 업데이트 자동 확인이 꺼져 있으면 "최신 버전 확인" 버튼, 확인 결과, "업데이트 시작" 버튼도 보인다.
+/// 커서 높이 맞춤 체크박스와 "위치 맞추기…" 버튼은 모니터와 아이패드 사이에서 커서의 높이를 맞추는 데 쓴다.
 /// 메뉴바가 좁은 화면에서는 macOS가 메뉴바 아이콘을 화면 밖에 둔다.
 /// 이 창은 어느 화면에서든 같은 조작을 할 수 있게 한다.
 @MainActor
@@ -33,6 +34,10 @@ final class SettingsPanel: NSObject {
     var onChangeCursorGainAutomatic: ((Bool) -> Void)?
     /// 이전 상태 복원 체크박스를 누르면 불린다. 인자는 새 설정값이다.
     var onChangeRestoreOnLaunch: ((Bool) -> Void)?
+    /// 커서 높이 맞춤 체크박스를 누르면 불린다. 인자는 새 설정값이다.
+    var onChangeCursorAlignmentEnabled: ((Bool) -> Void)?
+    /// "위치 맞추기…" 버튼을 누르면 불린다.
+    var onCalibrate: (() -> Void)?
     /// 업데이트 자동 확인 체크박스를 누르면 불린다. 인자는 새 설정값이다.
     var onChangeAutomaticUpdateChecks: ((Bool) -> Void)?
     /// "최신 버전 확인" 버튼을 누르면 불린다.
@@ -52,6 +57,16 @@ final class SettingsPanel: NSObject {
     private let gainLabel = NSTextField(labelWithString: "")
     /// 커서 이동 배율을 화면 크기에 맞춰 자동으로 정할지 고르는 체크박스
     private let autoGainCheckbox = NSButton(checkboxWithTitle: "자동", target: nil, action: nil)
+    /// 모니터와 아이패드 사이에서 커서의 높이를 맞출지 고르는 체크박스
+    private let alignCheckbox = NSButton(
+        checkboxWithTitle: "모니터와 커서 높이 맞춤",
+        target: nil,
+        action: nil
+    )
+    /// 아이패드가 모니터 옆 어느 높이에 놓였는지 화면의 선으로 맞추는 화면을 띄우는 버튼
+    private let calibrateButton = NSButton(title: "위치 맞추기…", target: nil, action: nil)
+    /// 버튼 옆에 위치를 맞춘 적이 있는지 보이는 글자
+    private let calibrationLabel = NSTextField(labelWithString: "")
     /// 실행할 때 세로 모드의 이전 상태를 되살릴지 고르는 체크박스
     private let restoreCheckbox = NSButton(
         checkboxWithTitle: "실행할 때 이전 상태로 시작",
@@ -106,6 +121,13 @@ final class SettingsPanel: NSObject {
         autoGainCheckbox.action = #selector(autoGainChanged)
         let gainRow = NSStackView(views: [gainSlider, gainLabel, autoGainCheckbox])
         gainRow.spacing = 8
+        alignCheckbox.target = self
+        alignCheckbox.action = #selector(alignChanged)
+        calibrateButton.target = self
+        calibrateButton.action = #selector(calibratePressed)
+        calibrationLabel.textColor = .secondaryLabelColor
+        let offsetRow = NSStackView(views: [calibrateButton, calibrationLabel])
+        offsetRow.spacing = 8
         restoreCheckbox.target = self
         restoreCheckbox.action = #selector(restoreChanged)
         updateCheckbox.target = self
@@ -131,13 +153,14 @@ final class SettingsPanel: NSObject {
             [NSTextField(labelWithString: "세로 모드"), pivotSwitch],
             [NSTextField(labelWithString: "회전 방향"), directionControl],
             [NSTextField(labelWithString: "커서 속도"), gainRow],
+            [NSGridCell.emptyContentView, alignCheckbox],
+            [NSTextField(labelWithString: "아이패드 위치"), offsetRow],
             [NSGridCell.emptyContentView, restoreCheckbox],
             [NSGridCell.emptyContentView, updateRow],
             [NSGridCell.emptyContentView, startUpdateButton],
             [NSGridCell.emptyContentView, quitButton],
         ])
-        // "업데이트 시작" 버튼은 위에서 여섯째 행이다.
-        startUpdateRow = grid.row(at: 5)
+        startUpdateRow = grid.cell(for: startUpdateButton)?.row
         grid.rowSpacing = 14
         grid.columnSpacing = 12
         grid.yPlacement = .center
@@ -183,6 +206,9 @@ final class SettingsPanel: NSObject {
     ///   - direction: 현재 회전 방향
     ///   - cursorGain: 지금 적용 중인 세로 화면의 커서 이동 배율. 자동이면 계산된 값이다
     ///   - isCursorGainAutomatic: 배율을 화면 크기에 맞춰 자동으로 정하는지 여부
+    ///   - isCursorAlignmentEnabled: 모니터와 아이패드 사이에서 커서의 높이를 맞추는지 여부
+    ///   - canCalibrate: 위치 맞추기를 시작할 수 있는지 여부. 세로 모드가 켜져 있어야 한다
+    ///   - isCalibrated: 사용자가 아이패드의 위치를 맞춘 적이 있는지 여부
     ///   - restoreOnLaunch: 실행할 때 이전 상태로 시작할지 여부
     ///   - automaticallyChecksForUpdates: 새 버전을 자동으로 확인하는지 여부
     ///   - updateStatusMessage: 새 버전 확인의 결과 글자. 아직 확인하지 않았으면 빈 글자다
@@ -193,6 +219,9 @@ final class SettingsPanel: NSObject {
         direction: RotationDirection,
         cursorGain: Double,
         isCursorGainAutomatic: Bool,
+        isCursorAlignmentEnabled: Bool,
+        canCalibrate: Bool,
+        isCalibrated: Bool,
         restoreOnLaunch: Bool,
         automaticallyChecksForUpdates: Bool,
         updateStatusMessage: String,
@@ -207,6 +236,10 @@ final class SettingsPanel: NSObject {
         gainSlider.doubleValue = cursorGain
         gainLabel.stringValue = String(format: "%.2f배", cursorGain)
         autoGainCheckbox.state = isCursorGainAutomatic ? .on : .off
+        alignCheckbox.state = isCursorAlignmentEnabled ? .on : .off
+        calibrateButton.isEnabled = canCalibrate
+        // 맞춘 적이 없으면 두 화면의 아래쪽 끝이 맞는다고 보고 계산한다.
+        calibrationLabel.stringValue = isCalibrated ? "맞춤 완료" : "기본값: 아래쪽 끝 맞춤"
         restoreCheckbox.state = restoreOnLaunch ? .on : .off
         updateCheckbox.state = automaticallyChecksForUpdates ? .on : .off
         updateStatusLabel.stringValue = updateStatusMessage
@@ -232,6 +265,16 @@ final class SettingsPanel: NSObject {
     /// 커서 속도의 "자동" 체크박스를 누르면 불린다.
     @objc private func autoGainChanged() {
         onChangeCursorGainAutomatic?(autoGainCheckbox.state == .on)
+    }
+
+    /// 커서 높이 맞춤 체크박스를 누르면 불린다.
+    @objc private func alignChanged() {
+        onChangeCursorAlignmentEnabled?(alignCheckbox.state == .on)
+    }
+
+    /// "위치 맞추기…" 버튼을 누르면 불린다.
+    @objc private func calibratePressed() {
+        onCalibrate?()
     }
 
     /// 이전 상태 복원 체크박스를 누르면 불린다.

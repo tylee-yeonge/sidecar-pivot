@@ -24,8 +24,8 @@ final class CursorBooster {
     private var gain: CGFloat = 1
     /// 세로 가상 디스플레이의 ID
     private var virtualID: CGDirectDisplayID = 0
-    /// 옮겨 둔 Sidecar 화면의 ID. 커서가 넘어가면 안 되는 화면이다.
-    private var sidecarID: CGDirectDisplayID = 0
+    /// 커서가 넘어가면 안 되는 화면들의 ID. 완충 화면과 옮겨 둔 Sidecar 화면이다.
+    private var blockedIDs: Set<CGDirectDisplayID> = []
     /// 확인 사이에 기억하는 보정 상태. 직전 위치와 아직 보내지 못한 이동량을 담는다.
     private var boost = CursorBoost()
     /// 입력 억제 시간을 0으로 맞춘 이벤트 소스. 설정이 유지되도록 참조를 잡아 둔다.
@@ -65,12 +65,12 @@ final class CursorBooster {
     ///
     /// - Parameters:
     ///   - virtualID: 세로 가상 디스플레이의 ID
-    ///   - sidecarID: 옮겨 둔 Sidecar 화면의 ID
+    ///   - blockedIDs: 커서가 넘어가면 안 되는 화면들의 ID
     ///   - gain: 이동 배율
-    func start(virtualID: CGDirectDisplayID, sidecarID: CGDirectDisplayID, gain: CGFloat) {
+    func start(virtualID: CGDirectDisplayID, blockedIDs: Set<CGDirectDisplayID>, gain: CGFloat) {
         queue.async { [self] in
             self.virtualID = virtualID
-            self.sidecarID = sidecarID
+            self.blockedIDs = blockedIDs
             self.gain = gain
             isActive = true
             updateTimer()
@@ -92,6 +92,21 @@ final class CursorBooster {
         queue.async { [self] in
             self.gain = gain
             updateTimer()
+        }
+    }
+
+    /// 커서를 다른 자리로 옮기고 속도 보정의 상태를 지운다.
+    ///
+    /// 높이 보정이 커서를 옮길 때 쓴다. 상태를 지우지 않으면 속도 보정이 이 이동을 사용자의 이동으로 보고 커서를 더 보낸다.
+    /// 위치 확인과 같은 큐에서 실행한다. 옮기는 도중에 위치 확인이 끼어들지 않는다.
+    ///
+    /// - Parameter point: 커서를 옮길 자리(Core Graphics 전역 좌표)
+    func warp(to point: CGPoint) {
+        queue.sync {
+            CGWarpMouseCursorPosition(point)
+            // 이 호출은 커서를 옮긴 뒤의 입력 멈춤을 없앤다. 다만 이 앱이 맨 앞에 나와 있을 때만 듣는다.
+            CGAssociateMouseAndMouseCursorPosition(1)
+            boost = CursorBoost()
         }
     }
 
@@ -118,9 +133,9 @@ final class CursorBooster {
         guard let current = CGEvent(source: nil)?.location else {
             return
         }
-        // 세로 화면과 옮겨 둔 Sidecar 화면을 뺀 나머지가 커서가 넘어가도 되는 화면이다.
+        // 세로 화면, 완충 화면, 옮겨 둔 Sidecar 화면을 뺀 나머지가 커서가 넘어가도 되는 화면이다.
         let others = DisplayControl.activeDisplays()
-            .filter { $0 != virtualID && $0 != sidecarID }
+            .filter { $0 != virtualID && !blockedIDs.contains($0) }
             .map { CGDisplayBounds($0) }
         guard
             let target = boost.step(

@@ -2,7 +2,10 @@ import AppKit
 import IOSurface
 import QuartzCore
 
-/// Sidecar 화면 전체를 덮고, 세로 화면의 프레임을 90도 돌려 보여 주는 창.
+/// 화면 하나를 통째로 덮는 창. 커서가 들어오는 것을 알린다.
+///
+/// Sidecar 화면에서는 세로 화면의 프레임을 90도 돌려 보여 준다.
+/// 완충 화면에서는 아무것도 그리지 않고 커서 진입만 알린다.
 final class ViewerWindow: NSWindow {
     /// 프레임을 그리는 뷰
     private let viewerView: ViewerView
@@ -16,7 +19,7 @@ final class ViewerWindow: NSWindow {
     /// 출력 창을 만든다.
     ///
     /// - Parameters:
-    ///   - frame: 창이 덮을 영역(AppKit 좌표). Sidecar 화면의 영역과 같다
+    ///   - frame: 창이 덮을 영역(AppKit 좌표). 덮을 화면의 영역과 같다
     ///   - angle: 내용의 회전 각도(라디안)
     init(frame: CGRect, angle: CGFloat) {
         viewerView = ViewerView(frame: CGRect(origin: .zero, size: frame.size), angle: angle)

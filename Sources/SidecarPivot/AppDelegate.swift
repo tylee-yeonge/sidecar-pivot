@@ -13,6 +13,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let cursorGainAutomaticKey = "cursorGainAutomatic"
     /// 실행할 때 이전 상태로 시작할지 여부를 저장하는 `UserDefaults` 키
     private static let restoreOnLaunchKey = "restoreOnLaunch"
+    /// 모니터와 아이패드 사이에서 커서의 높이를 맞출지 여부를 저장하는 `UserDefaults` 키
+    private static let cursorAlignmentEnabledKey = "cursorAlignmentEnabled"
+    /// 메인 화면의 위쪽 끝에서 아이패드의 위쪽 끝까지의 거리(mm)를 저장하는 `UserDefaults` 키
+    private static let iPadVerticalOffsetKey = "iPadVerticalOffset"
+    /// 위치 맞추기로 구한 메인 화면의 실제 높이(mm)를 저장하는 `UserDefaults` 키
+    private static let mainHeightMillimetersKey = "mainHeightMillimeters"
     /// 사용자가 마지막으로 정한 세로 모드의 켜짐 여부를 저장하는 `UserDefaults` 키
     private static let pivotEnabledKey = "pivotEnabled"
 
@@ -72,6 +78,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
     }
 
+    /// 모니터와 아이패드 사이에서 커서의 높이를 맞출지 여부. 저장된 값이 없으면 true다.
+    private var isCursorAlignmentEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: Self.cursorAlignmentEnabledKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: Self.cursorAlignmentEnabledKey) }
+    }
+
+    /// 메인 화면의 위쪽 끝에서 아이패드의 위쪽 끝까지의 거리(mm). 사용자가 정한 적이 없으면 nil이다.
+    private var iPadVerticalOffset: Double? {
+        get { UserDefaults.standard.object(forKey: Self.iPadVerticalOffsetKey) as? Double }
+        set { UserDefaults.standard.set(newValue, forKey: Self.iPadVerticalOffsetKey) }
+    }
+
+    /// 위치 맞추기로 구한 메인 화면의 실제 높이(mm). 맞춘 적이 없으면 nil이다.
+    private var calibratedMainHeight: Double? {
+        get { UserDefaults.standard.object(forKey: Self.mainHeightMillimetersKey) as? Double }
+        set { UserDefaults.standard.set(newValue, forKey: Self.mainHeightMillimetersKey) }
+    }
+
     /// 실행할 때 이전 상태로 시작할지 여부. 저장된 값이 없으면 true다.
     private var restoreOnLaunch: Bool {
         get { UserDefaults.standard.object(forKey: Self.restoreOnLaunchKey) as? Bool ?? true }
@@ -124,6 +148,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsPanel.onChangeCursorGainAutomatic = { [weak self] isOn in
             self?.applyCursorGainAutomatic(isOn)
         }
+        settingsPanel.onChangeCursorAlignmentEnabled = { [weak self] isOn in
+            self?.isCursorAlignmentEnabled = isOn
+            self?.applyCursorAlignment()
+        }
+        settingsPanel.onCalibrate = { [weak self] in
+            self?.startCalibration()
+        }
         settingsPanel.onChangeRestoreOnLaunch = { [weak self] isOn in
             self?.restoreOnLaunch = isOn
         }
@@ -147,7 +178,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         session.onStopped = { [weak self] in
             self?.refreshControls()
         }
-        refreshControls()
+        // 저장된 커서 높이 맞춤 설정을 세션에 넘겨 둔다. 세로 모드를 켤 때 쓰인다.
+        applyCursorAlignment()
 
         switch LaunchPolicy.action(
             enableRequested: CommandLine.arguments.contains("--enable"),
@@ -259,6 +291,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         refreshControls()
     }
 
+    /// 커서 높이 맞춤 설정을 세션에 반영하고 설정 창의 표시를 맞춘다.
+    private func applyCursorAlignment() {
+        session.setCursorAlignment(
+            isEnabled: isCursorAlignmentEnabled,
+            offset: iPadVerticalOffset.map { CGFloat($0) },
+            mainHeight: calibratedMainHeight.map { CGFloat($0) }
+        )
+        refreshControls()
+    }
+
+    /// 위치 맞추기 화면을 띄운다. 사용자가 맞추고 "완료"를 누르면 결과를 저장한다.
+    private func startCalibration() {
+        session.beginCalibration { [weak self] result in
+            guard let self else {
+                return
+            }
+            if let result {
+                self.iPadVerticalOffset = Double(result.offset)
+                self.calibratedMainHeight = Double(result.mainHeight)
+            }
+            self.applyCursorAlignment()
+        }
+        // 맞추는 동안에는 버튼을 다시 누를 수 없게 표시를 맞춘다.
+        refreshControls()
+    }
+
     /// 화면 구성이 바뀌면 불린다. 메인 화면이 바뀌었을 수 있으므로 자동 배율을 다시 계산한다.
     func applicationDidChangeScreenParameters(_ notification: Notification) {
         session.setCursorGain(CGFloat(effectiveCursorGain))
@@ -273,6 +331,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             direction: direction,
             cursorGain: effectiveCursorGain,
             isCursorGainAutomatic: isCursorGainAutomatic,
+            isCursorAlignmentEnabled: isCursorAlignmentEnabled,
+            canCalibrate: session.canCalibrate,
+            isCalibrated: iPadVerticalOffset != nil,
             restoreOnLaunch: restoreOnLaunch,
             automaticallyChecksForUpdates: updater.automaticallyChecksForUpdates,
             updateStatusMessage: updater.statusMessage,
