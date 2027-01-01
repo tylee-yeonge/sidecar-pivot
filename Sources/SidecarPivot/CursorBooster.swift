@@ -26,8 +26,40 @@ final class CursorBooster {
     private var virtualID: CGDirectDisplayID = 0
     /// 옮겨 둔 Sidecar 화면의 ID. 커서가 넘어가면 안 되는 화면이다.
     private var sidecarID: CGDirectDisplayID = 0
-    /// 직전에 확인한 커서 위치
-    private var previous: CGPoint?
+    /// 확인 사이에 기억하는 보정 상태. 직전 위치와 아직 보내지 못한 이동량을 담는다.
+    private var boost = CursorBoost()
+    /// 입력 억제 시간을 0으로 맞춘 이벤트 소스. 설정이 유지되도록 참조를 잡아 둔다.
+    private let eventSources: [CGEventSource]
+
+    /// 속도 보정을 준비한다. 커서를 옮긴 뒤 마우스 입력이 멈추지 않게 설정한다.
+    init() {
+        // macOS는 프로그램이 커서를 옮기면 그 뒤 0.25초 동안 마우스 입력을 무시한다.
+        // 보정은 초당 수십 번 커서를 옮기므로, 이 멈춤이 남아 있으면 커서가 뚝뚝 끊기며 움직인다.
+        // 억제 시간은 이벤트 소스의 상태마다 따로 있어서 두 상태 모두 0으로 맞춘다.
+        eventSources = [CGEventSourceStateID.hidSystemState, .combinedSessionState].compactMap { state in
+            let source = CGEventSource(stateID: state)
+            source?.localEventsSuppressionInterval = 0
+            return source
+        }
+        Self.disableLegacySuppression()
+    }
+
+    /// 이벤트 소스가 생기기 전부터 있던 전역 억제 시간도 0으로 맞춘다.
+    ///
+    /// 이 설정을 바꾸는 함수는 SDK 헤더에서 빠져 있어 이름으로 찾아 부른다. 함수가 없으면 건너뛴다.
+    private static func disableLegacySuppression() {
+        typealias Setter = @convention(c) (Double) -> Int32
+        // -2는 이미 로드된 모든 라이브러리에서 심볼을 찾으라는 뜻(RTLD_DEFAULT)이다.
+        guard
+            let symbol = dlsym(
+                UnsafeMutableRawPointer(bitPattern: -2),
+                "CGSetLocalEventsSuppressionInterval"
+            )
+        else {
+            return
+        }
+        _ = unsafeBitCast(symbol, to: Setter.self)(0)
+    }
 
     /// 세로 화면에 대한 속도 보정을 시작한다.
     ///
@@ -67,7 +99,7 @@ final class CursorBooster {
     private func updateTimer() {
         let shouldRun = isActive && gain > 1
         if shouldRun, timer == nil {
-            previous = nil
+            boost = CursorBoost()
             let source = DispatchSource.makeTimerSource(queue: queue)
             source.schedule(deadline: .now(), repeating: Self.interval, leeway: .milliseconds(1))
             source.setEventHandler { [weak self] in
@@ -86,30 +118,23 @@ final class CursorBooster {
         guard let current = CGEvent(source: nil)?.location else {
             return
         }
-        guard let previous, previous != current else {
-            self.previous = current
-            return
-        }
         // 세로 화면과 옮겨 둔 Sidecar 화면을 뺀 나머지가 커서가 넘어가도 되는 화면이다.
         let others = DisplayControl.activeDisplays()
             .filter { $0 != virtualID && $0 != sidecarID }
             .map { CGDisplayBounds($0) }
         guard
-            let target = PivotGeometry.boostedPoint(
-                previous: previous,
+            let target = boost.step(
                 current: current,
                 gain: gain,
                 virtual: CGDisplayBounds(virtualID),
                 others: others
             )
         else {
-            self.previous = current
             return
         }
         CGWarpMouseCursorPosition(target)
-        // 커서를 옮긴 직후 약 0.25초 동안 마우스 이동이 무시된다. 이 호출이 그 대기를 없앤다.
+        // 이 호출도 커서를 옮긴 뒤의 입력 멈춤을 없앤다. 다만 이 앱이 맨 앞에 나와 있을 때만 듣는다.
+        // 평소에는 init()에서 맞춘 억제 시간 0이 멈춤을 막는다.
         CGAssociateMouseAndMouseCursorPosition(1)
-        // 다음 확인에서 방금 보낸 거리를 다시 세지 않도록 옮긴 위치를 기억한다.
-        self.previous = target
     }
 }
